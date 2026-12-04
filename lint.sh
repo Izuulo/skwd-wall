@@ -26,5 +26,6 @@ else
         qml/*.qml \
         qml/services/*.qml \
         qml/wallpaper/*.qml \
-        qml/components/*.qml
+        qml/components/*.qml \
+        qml/minimal/*.qml
 fi

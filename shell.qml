@@ -84,7 +84,8 @@ ShellRoot {
     Loader {
         id: wallpaperSelectorLoader
         active: false
-        source: "qml/wallpaper/WallpaperSelector.qml"
+        // "selectorUi": "minimal" in config.json (or SKWD_SELECTOR_UI=minimal) picks the minimal picker
+        source: Config.selectorUi === "minimal" ? "qml/minimal/MinimalSelector.qml" : "qml/wallpaper/WallpaperSelector.qml"
         onLoaded: {
             if (root.selectorTimingPending) {
                 var qmlLoadMs = Date.now() - root.selectorOpenRequestedMs

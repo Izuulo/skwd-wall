@@ -1,0 +1,430 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import Quickshell.Io
+import ".."
+import "../services"
+import "../wallpaper"
+import "MinimalLogic.js" as L
+
+// The whole minimal picker for one screen: backdrop, icon rail, slide-out panels,
+// the fading grid, sheets for the big tools and the right-click menu.
+// MinimalSelector owns the window and services; this item owns the interaction.
+FocusScope {
+  id: scene
+
+  property var colors
+  property var service
+  property var whService
+  property var swService
+  property var cfg: Config.minimalUi
+  property bool previewMode: false        // offscreen preview: never apply anything
+  signal closeRequested()
+
+  // what's open: "" | "filter" | "audio" | "settings"
+  property string panel: ""
+  // "" | "wallhaven" | "steam" | "effects" | "advanced"
+  property string sheet: ""
+  property var previewItem: null
+  readonly property var backdropItem: (cfg.previewOnSelect && previewItem) ? previewItem
+    : (currentPath ? { type: currentType, path: currentPath, thumb: "" } : null)
+  property string toastText: ""
+
+  readonly property bool railRight: cfg.rail.side === "right"
+  readonly property var model: service ? service.filteredModel : null
+
+  // ── current wallpaper (for the ring + backdrop fallback) ──
+  property string currentPath: ""
+  property string currentType: ""
+  FileView {
+    path: Config.cacheDir + "/last-wallpaper.json"
+    watchChanges: true
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        var j = JSON.parse(text())
+        scene.currentPath = j.path || ""
+        scene.currentType = j.type || ""
+      } catch (e) {}
+    }
+  }
+  readonly property string currentWeId: currentType === "we" ? currentPath.replace(/\/+$/, "").split("/").pop() : ""
+
+  function plain(it) {
+    if (!it) return null
+    return { name: it.name, type: it.type, thumb: it.thumb, path: it.path, weId: it.weId, videoFile: it.videoFile }
+  }
+
+  function toast(msg) { toastText = msg; toastTimer.restart() }
+
+  // ── apply ──
+  function applyItem(it, pickMonitors) {
+    if (!it) return
+    if (previewMode) { toast("Preview mode: would apply " + it.name); return }
+    if (pickMonitors || Config.wallpaperPerMonitor) { picker.open(it); return }
+    doApply(it, null, null, null)
+  }
+  function doApply(it, outputs, audioMap, volumeMap) {
+    if (it.type === "we") service.applyWE(it.weId, outputs, audioMap, volumeMap)
+    else if (it.type === "video") service.applyVideo(it.path, outputs, audioMap, volumeMap)
+    else service.applyStatic(it.path, outputs)
+  }
+
+  // ── rail actions ──
+  function trigger(id) {
+    if (id === "filter" || id === "audio" || id === "settings") {
+      sheet = ""
+      panel = (panel === id) ? "" : id
+      return
+    }
+    if (id === "wallhaven" || id === "steam" || id === "effects") {
+      panel = ""
+      sheet = (sheet === id) ? "" : id
+      return
+    }
+    if (id === "random") return toggleRandom()
+    if (id === "lightDark") return toggleLightDark()
+  }
+
+  function toggleRandom() {
+    if (previewMode) { toast("Preview mode: random disabled"); return }
+    if (DaemonClient.randomRunning) { DaemonClient.randomStop(); toast("Random rotation stopped"); return }
+    var types = []
+    if (Config.randomIncludeStatic) types.push("static")
+    if (Config.randomIncludeVideo) types.push("video")
+    if (Config.randomIncludeWE) types.push("we")
+    if (types.length === 0) { toast("Pick at least one random source in settings"); return }
+    DaemonClient.randomStart(Config.randomInterval, { types: types, favouritesOnly: Config.randomIncludeFavourites })
+    toast("Random wallpaper every " + Config.randomInterval + "s")
+  }
+
+  function toggleLightDark() {
+    var mode = Config.matugenMode === "light" ? "dark" : "light"
+    if (previewMode) { toast("Preview mode: would switch to " + mode); return }
+    Config.saveKey("matugen.mode", mode)
+    DaemonClient.retheme(Config.matugenScheme, mode, Config.matugenColorIndex)
+    toast(mode === "light" ? "Light theme" : "Dark theme")
+  }
+
+  function openMenuFor(it, px, py) {
+    if (it) menu.popup(it, service.isFavourite(it.name, it.weId), px, py)
+  }
+
+  function closeTop() {
+    if (picker.visible) { picker.visible = false; return true }
+    if (menu.open) { menu.close(); return true }
+    if (sheet !== "") { sheet = ""; scene.forceActiveFocus(); return true }
+    if (panel !== "") { panel = ""; scene.forceActiveFocus(); return true }
+    return false
+  }
+
+  // initial / refreshed selection: the applied wallpaper if visible, else the first
+  function selectInitial() {
+    if (!model || model.count === 0) return
+    var idx = 0
+    for (var i = 0; i < model.count; i++) {
+      var it = model.get(i)
+      if ((currentWeId && it.weId === currentWeId) || (it.path && it.path === currentPath)) { idx = i; break }
+    }
+    grid.currentIndex = idx
+    grid.positionAt(idx)
+  }
+  property bool _initialDone: false
+  Component.onCompleted: if (model && model.count > 0) { _initialDone = true; selectInitial() }
+  Connections {
+    target: scene.service
+    function onModelUpdated() {
+      if (!scene._initialDone) { scene._initialDone = true; scene.selectInitial() }
+      else if (grid.currentIndex >= scene.model.count || grid.currentIndex < 0) grid.currentIndex = scene.model.count > 0 ? 0 : -1
+    }
+    function onWallpaperApplyFailed(message) { scene.toast("Couldn't apply: " + message) }
+  }
+
+  // debounce backdrop decoding while the selection moves
+  Timer {
+    id: previewTimer
+    interval: 140
+    onTriggered: scene.previewItem = scene.plain(grid.currentItem)
+  }
+  Timer { id: toastTimer; interval: 2600; onTriggered: scene.toastText = "" }
+
+  // ── keyboard ──
+  focus: true
+  Keys.onPressed: function(e) {
+    if (filterBody.searchFocused) return
+    var ctrl = (e.modifiers & Qt.ControlModifier)
+    var k = ""
+    switch (e.key) {
+    case Qt.Key_Left: k = "left"; break
+    case Qt.Key_Right: k = "right"; break
+    case Qt.Key_Up: k = "up"; break
+    case Qt.Key_Down: k = "down"; break
+    case Qt.Key_Home: k = "home"; break
+    case Qt.Key_End: k = "end"; break
+    case Qt.Key_PageUp: k = "pageup"; break
+    case Qt.Key_PageDown: k = "pagedown"; break
+    case Qt.Key_H: if (!ctrl) k = "left"; break
+    case Qt.Key_L: if (!ctrl) k = "right"; break
+    case Qt.Key_K: if (!ctrl) k = "up"; break
+    case Qt.Key_J: if (!ctrl) k = "down"; break
+    }
+    if (sheet !== "" || picker.visible) {
+      if (e.key === Qt.Key_Escape) { closeTop(); e.accepted = true }
+      return
+    }
+    if (k !== "") {
+      var n = L.gridNav(grid.currentIndex, k, grid.columns, grid.count)
+      if (n >= 0) { grid.currentIndex = n; grid.ensureVisible(n) }
+      e.accepted = true
+      return
+    }
+    if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
+      applyItem(plain(grid.currentItem), !!ctrl)
+      e.accepted = true
+    } else if (e.key === Qt.Key_Escape) {
+      if (!closeTop()) closeRequested()
+      e.accepted = true
+    } else if (e.key === Qt.Key_Slash || (ctrl && e.key === Qt.Key_F)) {
+      if (cfg.rail.filter) { panel = "filter"; filterBody.focusSearch() }
+      e.accepted = true
+    } else if (ctrl && e.key === Qt.Key_X) {
+      service.selectedTypeFilter = ""; service.selectedColorFilter = -1
+      service.favouriteFilterActive = false; service.nameQuery = ""
+      e.accepted = true
+    }
+  }
+
+  // ── layers ──
+  Backdrop {
+    id: backdrop
+    anchors.fill: parent
+    colors: scene.colors
+    item: scene.backdropItem
+  }
+
+  // clicking empty space closes whatever is open, then the picker
+  MouseArea {
+    anchors.fill: parent
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: if (!scene.closeTop()) scene.closeRequested()
+  }
+
+  IconRail {
+    id: rail
+    z: 5
+    colors: scene.colors
+    railCfg: scene.cfg.rail
+    x: scene.railRight ? scene.width - width - 24 : 24
+    anchors.verticalCenter: parent.verticalCenter
+    activeId: scene.panel !== "" ? scene.panel : scene.sheet
+    onIds: DaemonClient.randomRunning ? ["random"] : []
+    iconOverrides: ({
+      lightDark: Config.matugenMode === "light" ? "\u{f0599}" : "\u{f0594}",
+      audio: Config.wallpaperMute ? "\u{f075f}" : "\u{f057e}"
+    })
+    onTriggered: function(id, kind) { scene.trigger(id) }
+  }
+
+  // side panels share one slot; x mirrors for a right-hand rail
+  component Slot: SidePanel {
+    z: 4
+    colors: scene.colors
+    anchorX: scene.railRight ? rail.x : rail.x + rail.width
+    x: scene.railRight
+      ? (open ? anchorX - 12 - width : anchorX - width * 0.65)
+      : (open ? anchorX + 12 : anchorX - width * 0.35)
+    anchors.verticalCenter: parent.verticalCenter
+    height: Math.min(scene.height - 120, 760)
+    onCloseRequested: { scene.panel = ""; scene.forceActiveFocus() }
+  }
+
+  Slot {
+    title: "Library"
+    open: scene.panel === "filter"
+    height: Math.min(scene.height - 120, filterBody.contentHeight + 52 + 20)
+    FilterPanel {
+      id: filterBody
+      anchors.fill: parent
+      colors: scene.colors
+      service: scene.service
+      onEscapePressed: scene.forceActiveFocus()
+    }
+  }
+  Slot {
+    title: "Audio"
+    open: scene.panel === "audio"
+    height: 260
+    AudioPanel { anchors.fill: parent; colors: scene.colors }
+  }
+  Slot {
+    title: "Settings"
+    open: scene.panel === "settings"
+    height: Math.min(scene.height - 120, settingsBody.contentHeight + 52 + 20)
+    SettingsBody {
+      id: settingsBody
+      anchors.fill: parent
+      colors: scene.colors
+      cfg: scene.cfg
+      onAdvancedRequested: { scene.panel = ""; scene.sheet = "advanced" }
+    }
+  }
+
+  // ── grid ──
+  readonly property real _panelShift: panel !== "" ? 332 : 0
+  readonly property real _sideInset: 24 + rail.width + 32
+  property real _leftInset: (railRight ? 64 : _sideInset + _panelShift)
+  property real _rightInset: (railRight ? _sideInset + _panelShift : 64)
+  Behavior on _leftInset { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+  Behavior on _rightInset { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+
+  WallGrid {
+    id: grid
+    z: 2
+    readonly property real _avail: scene.width - scene._leftInset - scene._rightInset
+    readonly property real _cell: Math.round(scene.cfg.grid.thumbHeight * 16 / 9) + 14
+    width: Math.min(_avail, scene.cfg.grid.columns * _cell)
+    x: scene._leftInset + (_avail - width) / 2
+    y: 24
+    height: scene.height - 48
+    colors: scene.colors
+    model: scene.model
+    service: scene.service
+    columns: scene.cfg.grid.columns
+    currentPath: scene.currentPath
+    currentWeId: scene.currentWeId
+    opacity: scene.sheet !== "" ? 0.2 : 1
+    Behavior on opacity { NumberAnimation { duration: 200 } }
+    onCurrentIndexChanged: previewTimer.restart()
+    onActivated: function(it, pick) { scene.applyItem(scene.plain(it), pick) }
+    onContextRequested: function(it, px, py) {
+      var p = grid.mapToItem(scene, px, py)
+      scene.openMenuFor(scene.plain(it), p.x, p.y)
+    }
+  }
+
+  // count + key hints
+  Text {
+    z: 3
+    anchors.bottom: parent.bottom
+    anchors.bottomMargin: 14
+    x: grid.x + (grid.width - width) / 2
+    text: (scene.model ? scene.model.count : 0) + " wallpapers   ·   ↵ apply   ·   ctrl ↵ pick monitors   ·   / search   ·   esc close"
+    font.family: scene.colors ? scene.colors.font : "monospace"
+    font.pixelSize: 11
+    color: scene.colors ? scene.colors.alpha(scene.colors.surfaceText, 0.45) : "#888"
+  }
+
+  // ── sheets ──
+  Sheet {
+    id: sheetLayer
+    anchors.fill: parent
+    z: 20
+    colors: scene.colors
+    open: scene.sheet !== ""
+    card: scene.sheet !== "effects"
+    contentWidth: (scene.sheet === "wallhaven" || scene.sheet === "steam") ? Math.min(1400, scene.width - 160) : -1
+    content: scene.sheet === "wallhaven" ? whC
+      : scene.sheet === "steam" ? swC
+      : scene.sheet === "effects" ? fxC
+      : scene.sheet === "advanced" ? advC : null
+    onCloseRequested: { scene.sheet = ""; scene.forceActiveFocus() }
+  }
+  Component {
+    id: whC
+    WallhavenBrowser {
+      colors: scene.colors
+      whService: scene.whService
+      browserVisible: true
+      onEscapePressed: { scene.sheet = ""; scene.forceActiveFocus() }
+    }
+  }
+  Component {
+    id: swC
+    SteamWorkshopBrowser {
+      colors: scene.colors
+      swService: scene.swService
+      browserVisible: true
+      onEscapePressed: { scene.sheet = ""; scene.forceActiveFocus() }
+    }
+  }
+  Component {
+    id: fxC
+    EffectsPanel {
+      colors: scene.colors
+      effectsOpen: true
+      selectedPath: (scene.previewItem && scene.previewItem.type === "static") ? scene.previewItem.path
+        : (scene.currentType === "static" ? scene.currentPath : "")
+      onCloseRequested: { scene.sheet = ""; scene.forceActiveFocus() }
+    }
+  }
+  Component {
+    id: advC
+    SettingsPanel {
+      colors: scene.colors
+      service: scene.service
+      settingsOpen: true
+      activeTab: "general"
+      onCloseRequested: { scene.sheet = ""; scene.forceActiveFocus() }
+      onThemeChanged: function(scheme, mode, colorIndex) {
+        if (scene.previewMode) return
+        DaemonClient.retheme(scheme, mode, (typeof colorIndex === "number") ? colorIndex : Config.matugenColorIndex)
+      }
+    }
+  }
+
+  ThumbMenu {
+    id: menu
+    anchors.fill: parent
+    z: 30
+    colors: scene.colors
+    onChosen: function(action) {
+      var it = menu.item
+      if (!it) return
+      if (action === "apply") scene.applyItem(it, false)
+      else if (action === "monitors") scene.applyItem(it, true)
+      else if (action === "favourite") scene.service.toggleFavourite(it.name, it.weId)
+      else if (action === "effects") { scene.previewItem = it; scene.panel = ""; scene.sheet = "effects" }
+      else if (action === "steam") scene.service.openSteamPage(it.weId)
+    }
+  }
+
+  MonitorPickerPopup {
+    id: picker
+    anchors.fill: parent
+    z: 40
+    colors: scene.colors
+    wallpaperService: scene.service
+    onAccepted: function(it, outputs, audioMap, volumeMap) { scene.doApply(it, outputs, audioMap, volumeMap) }
+    onThemeApplied: function(scheme, mode, colorIndex) {
+      if (scene.previewMode) return
+      Config.saveKey("matugen.schemeType", scheme)
+      Config.saveKey("matugen.mode", mode)
+      Config.saveKey("matugen.colorIndex", colorIndex)
+      DaemonClient.retheme(scheme, mode, colorIndex)
+    }
+  }
+
+  // toast
+  Rectangle {
+    z: 50
+    anchors.horizontalCenter: grid.horizontalCenter
+    anchors.bottom: parent.bottom
+    anchors.bottomMargin: 44
+    width: toastLabel.implicitWidth + 32
+    height: 36
+    radius: 18
+    opacity: scene.toastText !== "" ? 1 : 0
+    visible: opacity > 0.01
+    Behavior on opacity { NumberAnimation { duration: 180 } }
+    color: scene.colors ? scene.colors.alpha(scene.colors.surfaceContainerHigh, 0.95) : "#2a2a2b"
+    border.width: 1
+    border.color: scene.colors ? scene.colors.alpha(scene.colors.outline, 0.3) : "#555"
+    Text {
+      id: toastLabel
+      anchors.centerIn: parent
+      text: scene.toastText
+      font.family: scene.colors ? scene.colors.font : "monospace"
+      font.pixelSize: 12
+      color: scene.colors ? scene.colors.surfaceText : "#ddd"
+    }
+  }
+}
