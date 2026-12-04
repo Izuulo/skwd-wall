@@ -77,10 +77,13 @@ Item {
     hideProc.running = true
   }
 
+  // emitted once Hyprland has switched the monitors back (or right away if nothing was hidden)
+  signal restored()
+
   function restore() {
-    if (!_hidden) return
+    if (!_hidden || _restoreLua === "") { _hidden = false; restored(); return }
     _hidden = false
-    if (_restoreLua !== "") Quickshell.execDetached(["hyprctl", "repl", _restoreLua])
+    restoreProc.running = true
   }
 
   onActiveChanged: active ? hide() : restore()
@@ -90,6 +93,12 @@ Item {
     id: pidProc
     command: ["sh", "-c", "echo $PPID"]
     stdout: StdioCollector { onStreamFinished: { hider._qsPid = text.trim(); if (hider.active) hider.hide() } }
+  }
+
+  Process {
+    id: restoreProc
+    command: ["hyprctl", "repl", hider._restoreLua]
+    onExited: hider.restored()
   }
 
   Process {

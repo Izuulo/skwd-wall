@@ -50,6 +50,7 @@ Scope {
     onModelUpdated: if (!sel._ready) { sel._ready = true; sel.uiReady() }
     onWallpaperApplied: {
       sel.wallpaperChanged()
+      sel._applied = true          // keep the preview up: don't fade back to the old wallpaper
       sel.requestClose()
     }
   }
@@ -61,11 +62,14 @@ Scope {
   property bool _hideNow: false    // HyprWindowHider active
   property bool _uiIn: false       // picker faded in
   property bool _closing: false
+  property bool _applied: false
   readonly property bool _flyMode: sel.cfg.hideWindows && hider.available
 
   HyprWindowHider {
     id: hider
     active: sel.showing && sel._hideNow && sel.cfg.hideWindows
+    // keep the copies up until the real windows are back, then give Hyprland two frames
+    onRestored: if (sel._closing) quitTimer.restart()
   }
   FlyAwayLayer {
     id: fly
@@ -81,7 +85,8 @@ Scope {
 
   function _open() {
     _closing = false
-    closeTimer.stop(); quitTimer.stop()
+    _applied = false
+    closeTimer.stop(); quitTimer.stop(); quitFallback.stop()
     if (_flyMode) fly.capture()
     else _uiIn = true
   }
@@ -91,23 +96,30 @@ Scope {
     _closing = true
     _uiIn = false
     fly.away = false
-    closeTimer.interval = fly.shown ? fly.duration + 40 : 150
+    closeTimer.interval = fly.shown ? fly.returnDuration + 20 : 180
     closeTimer.restart()
   }
 
   Timer {
     id: closeTimer
-    onTriggered: { sel._hideNow = false; quitTimer.restart() }   // restore runs with animations off
+    // restore runs with animations off; quit follows hider.restored(). If nothing was hidden
+    // (hider inactive), the binding does not change, so quit directly.
+    onTriggered: {
+      quitFallback.restart()
+      if (hider.active) sel._hideNow = false
+      else quitTimer.restart()
+    }
   }
+  Timer { id: quitFallback; interval: 1000; onTriggered: sel.showing = false }   // hyprctl never answered
   Timer {
     id: quitTimer
-    interval: 60
+    interval: 40
     onTriggered: { sel.showing = false }
   }
 
   onShowingChanged: {
     if (showing) { svc.startCacheCheck(); _open() }
-    else { _uiIn = false; _hideNow = false; _closing = false; fly.reset() }
+    else { _uiIn = false; _hideNow = false; _closing = false; _applied = false; quitFallback.stop(); fly.reset() }
   }
   Component.onCompleted: if (showing) { svc.startCacheCheck(); _open() }
 
@@ -131,7 +143,7 @@ Scope {
       item: scene.backdropItem
       solid: false
       tint: 0
-      opacity: (sel._uiIn && scene.previewDiffers) ? 1 : 0
+      opacity: ((sel._uiIn || sel._applied) && scene.previewDiffers) ? 1 : 0
       Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     }
   }
@@ -163,8 +175,8 @@ Scope {
       opacity: sel._uiIn ? 1 : 0
       scale: sel._uiIn ? 1 : 0.94
       transformOrigin: Item.Center
-      Behavior on opacity { NumberAnimation { duration: sel._uiIn ? 220 : 150; easing.type: Easing.OutCubic } }
-      Behavior on scale { NumberAnimation { duration: sel._uiIn ? 260 : 150; easing.type: sel._uiIn ? Easing.OutQuart : Easing.InCubic } }
+      Behavior on opacity { NumberAnimation { duration: sel._uiIn ? 220 : 180; easing.type: sel._uiIn ? Easing.OutCubic : Easing.InOutQuad } }
+      Behavior on scale { NumberAnimation { duration: sel._uiIn ? 260 : 180; easing.type: sel._uiIn ? Easing.OutQuart : Easing.InOutQuad } }
       onCloseRequested: sel.requestClose()
       Component.onCompleted: forceActiveFocus()
     }

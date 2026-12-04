@@ -20,6 +20,7 @@ Scope {
   property bool away: false
   property bool shown: false              // map the layers (true from capture() until reset())
   readonly property int duration: 300
+  readonly property int returnDuration: 280
   signal captured()
 
   // { "DP-3": [ { addr, x, y, w, h, z, toplevel } ] }
@@ -152,10 +153,8 @@ Scope {
             },
             Transition {
               from: "away"
-              SequentialAnimation {
-                PauseAnimation { duration: Math.min(copy.index, 6) * 10 }
-                NumberAnimation { property: "t"; duration: fly.duration - 60; easing.type: Easing.OutCubic }
-              }
+              // all together, long soft landing: no stagger, no snap at the end
+              NumberAnimation { property: "t"; duration: fly.returnDuration; easing.type: Easing.OutQuart }
             }
           ]
         }
