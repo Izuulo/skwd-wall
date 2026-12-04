@@ -27,7 +27,7 @@ Item {
 
   readonly property string _hideLua:
       'local used = {} '
-    + 'for _, w in ipairs(hl.get_workspaces()) do used[w.id] = true end '
+    + 'for _, w in ipairs(hl.get_workspaces()) do if w.id then used[w.id] = true end end '   // special workspaces have no id
     + 'local act = hl.get_active_monitor() '
     + 'local mons = {} '
     + 'for _, m in ipairs(hl.get_monitors()) do '

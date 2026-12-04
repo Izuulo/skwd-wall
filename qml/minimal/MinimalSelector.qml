@@ -73,7 +73,8 @@ Scope {
     anchors { top: true; bottom: true; left: true; right: true }
     visible: sel.showing
     color: "transparent"
-    exclusionMode: ExclusionMode.Ignore
+    // respect bars' exclusive zones (waybar etc. stay visible above the picker)
+    exclusionMode: ExclusionMode.Normal
     WlrLayershell.namespace: "skwd-wall-minimal"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: sel.showing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
