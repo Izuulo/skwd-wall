@@ -65,14 +65,40 @@ Item {
       bottomMargin: wg.fade * 0.6
       cacheBuffer: cellHeight * 4
       boundsBehavior: Flickable.StopAtBounds
-      flickDeceleration: 4000
-      maximumFlickVelocity: 6000
+      flickDeceleration: 3000
+      maximumFlickVelocity: 12000
       currentIndex: -1
       keyNavigationEnabled: false
       highlightFollowsCurrentItem: false
       clip: false
 
       NumberAnimation { id: scrollAnim; target: grid; property: "contentY"; duration: 220; easing.type: Easing.OutCubic }
+
+      // Faster wheel than Flickable's default: one notch = one row, glided; notches that
+      // arrive mid-glide add to the target so a quick spin covers many rows.
+      // Touchpads (pixelDelta) scroll directly at 1.5x.
+      readonly property real _minY: -topMargin
+      readonly property real _maxY: Math.max(_minY, contentHeight - height + bottomMargin + originY)
+      property real _wheelTarget: 0
+      NumberAnimation { id: wheelAnim; target: grid; property: "contentY"; duration: 160; easing.type: Easing.OutQuad }
+      WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: function(ev) {
+          var dy
+          if (ev.pixelDelta.y !== 0) {
+            wheelAnim.stop()
+            grid.contentY = Math.max(grid._minY, Math.min(grid._maxY, grid.contentY - ev.pixelDelta.y * 1.5))
+            return
+          }
+          dy = -ev.angleDelta.y / 120 * grid.cellHeight
+          var from = wheelAnim.running ? grid._wheelTarget : grid.contentY
+          grid._wheelTarget = Math.max(grid._minY, Math.min(grid._maxY, from + dy))
+          scrollAnim.stop()
+          wheelAnim.stop()
+          wheelAnim.to = grid._wheelTarget
+          wheelAnim.start()
+        }
+      }
 
       delegate: Item {
         id: cell
