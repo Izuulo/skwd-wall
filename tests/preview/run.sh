@@ -1,0 +1,33 @@
+#!/usr/bin/env sh
+# Render the minimal picker offscreen to a PNG without touching the desktop.
+#   tests/preview/run.sh [state] [out.png]
+# state: "" | filter | audio | settings | wallhaven | steam | effects | advanced | menu
+# Uses a throwaway copy of the config (API keys blanked) so nothing real is written.
+DIR="$(cd "$(dirname "$0")" && pwd)"
+STATE="${1:-}"
+OUT="${2:-${TMPDIR:-/tmp}/skwd-minimal-preview${STATE:+-$STATE}.png}"
+CFG_SRC="${SKWD_WALL_CONFIG:-$HOME/.config/skwd-wall}"
+TMPCFG="$(mktemp -d)"
+trap 'rm -rf "$TMPCFG"' EXIT
+python3 - "$CFG_SRC/config.json" "$TMPCFG/config.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+def blank(o):
+    if isinstance(o, dict):
+        for k in list(o):
+            if "apikey" in k.lower().replace("_", "") or k.lower() in ("token", "password"):
+                o[k] = ""
+            else:
+                blank(o[k])
+blank(d)
+d["selectorUi"] = "minimal"
+json.dump(d, open(sys.argv[2], "w"), indent=2)
+PY
+touch "$TMPCFG/.bootstrapped"
+export SKWD_WALL_CONFIG="$TMPCFG"
+export SKWD_WALL_INSTALL="$(cd "$DIR/../.." && pwd)"
+export SKWD_MINIMAL_PREVIEW_OUT="$OUT"
+export SKWD_MINIMAL_PREVIEW_STATE="$STATE"
+unset WAYLAND_DISPLAY
+QT_QPA_PLATFORM=offscreen timeout 40 qs -p "$DIR/../../preview-minimal.qml" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | { [ -n "$SKWD_PREVIEW_LOG" ] && cat || grep -aE "PREVIEW|ERROR|Error|TypeError|ReferenceError|WARN.*qml" | head -40; }
+echo "$OUT"
