@@ -357,7 +357,7 @@ FocusScope {
   }
   Component {
     id: whC
-    WallhavenBrowser {
+    MinimalWallhaven {
       colors: scene.colors
       whService: scene.whService
       browserVisible: true

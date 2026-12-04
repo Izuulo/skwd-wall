@@ -12,6 +12,7 @@ MField 1.0 MField.qml
 MinimalEffects 1.0 MinimalEffects.qml
 MinimalScene 1.0 MinimalScene.qml
 MinimalSelector 1.0 MinimalSelector.qml
+MinimalWallhaven 1.0 MinimalWallhaven.qml
 MNumber 1.0 MNumber.qml
 MonitorSheet 1.0 MonitorSheet.qml
 MRow 1.0 MRow.qml
