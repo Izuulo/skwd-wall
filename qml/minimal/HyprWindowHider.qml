@@ -57,12 +57,19 @@ Item {
       // the borrowed one: a picker opened while a previous switch is still borrowing reads the
       // borrowed animation, and must never save that as the original.
       var setBase = (orig && orig !== borrowed) ? 'skwd_ws_base = ' + orig + ' ' : ''
+      // The slide direction (style) is fixed when a switch starts, while the curve is read every
+      // frame. So the user's own style comes back ~50ms later (the next switch they make slides
+      // their way, however quickly it follows), and the borrowed curve stays until our slide
+      // has settled.
       _animSwap = setBase
                 + 'if skwd_ws_base ~= nil then '
                 + 'if skwd_ws_timer then skwd_ws_timer:set_enabled(false) end '
+                + 'if skwd_ws_timer2 then skwd_ws_timer2:set_enabled(false) end '
                 + 'hl.animation(' + borrowed + ') end '
-      _animBack = 'if skwd_ws_base ~= nil then skwd_ws_timer = hl.timer(function() '
-                + 'hl.animation(skwd_ws_base) end, '
+      _animBack = 'if skwd_ws_base ~= nil then '
+                + 'local mid = ' + borrowed + ' mid.style = skwd_ws_base.style '
+                + 'skwd_ws_timer2 = hl.timer(function() hl.animation(mid) end, { timeout = 50, type = "oneshot" }) '
+                + 'skwd_ws_timer = hl.timer(function() hl.animation(skwd_ws_base) end, '
                 + '{ timeout = 1200, type = "oneshot" }) end '
     } catch (e) { console.warn("HyprWindowHider: cannot read animations:", e) }
   }
