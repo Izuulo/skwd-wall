@@ -332,18 +332,19 @@ Item {
     }
 
     property real _wheelTarget: 0
-    readonly property real _maxY: Math.max(0, contentHeight - height + bottomMargin)
+    readonly property real _minY: originY - topMargin
+    readonly property real _maxY: Math.max(_minY, contentHeight - height + bottomMargin + originY)
     NumberAnimation { id: wheelAnim; target: grid; property: "contentY"; duration: 160; easing.type: Easing.OutCubic }
     WheelHandler {
       acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
       onWheel: function(ev) {
         if (ev.device.type === PointerDevice.TouchPad && ev.pixelDelta.y !== 0) {
           wheelAnim.stop()
-          grid.contentY = Math.max(0, Math.min(grid._maxY, grid.contentY - ev.pixelDelta.y * 2.5))
+          grid.contentY = Math.max(grid._minY, Math.min(grid._maxY, grid.contentY - ev.pixelDelta.y * 2.5))
           return
         }
         var from = wheelAnim.running ? grid._wheelTarget : grid.contentY
-        grid._wheelTarget = Math.max(0, Math.min(grid._maxY, from - ev.angleDelta.y / 120 * grid.cellHeight * 2))
+        grid._wheelTarget = Math.max(grid._minY, Math.min(grid._maxY, from - ev.angleDelta.y / 120 * grid.cellHeight * 2))
         wheelAnim.stop()
         wheelAnim.to = grid._wheelTarget
         wheelAnim.start()

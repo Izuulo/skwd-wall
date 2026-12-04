@@ -78,7 +78,8 @@ Item {
       // arrive mid-glide add to the target so a quick spin covers many rows.
       // Only real touchpads use pixelDelta (2.5x): on Wayland Qt fills pixelDelta for
       // high-res mouse wheels too, which made mouse scrolling crawl.
-      readonly property real _minY: -topMargin
+      // originY moves when the model changes while scrolled, so both ends follow it
+      readonly property real _minY: originY - topMargin
       readonly property real _maxY: Math.max(_minY, contentHeight - height + bottomMargin + originY)
       property real _wheelTarget: 0
       NumberAnimation { id: wheelAnim; target: grid; property: "contentY"; duration: 160; easing.type: Easing.OutQuad }
