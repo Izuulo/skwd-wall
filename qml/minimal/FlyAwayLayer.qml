@@ -19,7 +19,7 @@ Scope {
   property bool enabled: true
   property bool away: false
   property bool shown: false              // map the layers (true from capture() until reset())
-  readonly property int duration: 460
+  readonly property int duration: 300
   signal captured()
 
   // { "DP-3": [ { addr, x, y, w, h, z, toplevel } ] }
@@ -51,7 +51,7 @@ Scope {
     if (_pending === 0) _emit()
   }
 
-  Timer { id: timeout; interval: 350; onTriggered: fly._emit() }
+  Timer { id: timeout; interval: 200; onTriggered: fly._emit() }
 
   Process {
     id: infoProc
@@ -146,15 +146,15 @@ Scope {
             Transition {
               to: "away"
               SequentialAnimation {
-                PauseAnimation { duration: Math.min(copy.index, 6) * 28 }
+                PauseAnimation { duration: Math.min(copy.index, 6) * 15 }
                 NumberAnimation { property: "t"; duration: fly.duration; easing.type: Easing.InCubic }
               }
             },
             Transition {
               from: "away"
               SequentialAnimation {
-                PauseAnimation { duration: Math.min(copy.index, 6) * 20 }
-                NumberAnimation { property: "t"; duration: fly.duration - 80; easing.type: Easing.OutCubic }
+                PauseAnimation { duration: Math.min(copy.index, 6) * 10 }
+                NumberAnimation { property: "t"; duration: fly.duration - 60; easing.type: Easing.OutCubic }
               }
             }
           ]

@@ -18,6 +18,7 @@ FocusScope {
   property var swService
   property var cfg: Config.minimalUi
   property bool coverMode: false          // no compositor help: paint the wallpaper over the windows
+  property bool externalBackdrop: false   // the selector draws the preview on its own layer (under bars)
   property bool previewMode: false        // offscreen preview: never apply anything
   signal closeRequested()
 
@@ -205,8 +206,9 @@ FocusScope {
     item: scene.backdropItem
     solid: scene.coverMode
     tint: scene.coverMode ? 0.28 : 0
+    visible: !scene.externalBackdrop
     opacity: (scene.coverMode || scene.previewDiffers) ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
   }
 
   // clicking empty space closes whatever is open, then the picker

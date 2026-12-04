@@ -91,7 +91,7 @@ Scope {
     _closing = true
     _uiIn = false
     fly.away = false
-    closeTimer.interval = fly.shown ? fly.duration + 60 : 220
+    closeTimer.interval = fly.shown ? fly.duration + 40 : 150
     closeTimer.restart()
   }
 
@@ -101,7 +101,7 @@ Scope {
   }
   Timer {
     id: quitTimer
-    interval: 90
+    interval: 60
     onTriggered: { sel.showing = false }
   }
 
@@ -110,6 +110,31 @@ Scope {
     else { _uiIn = false; _hideNow = false; _closing = false; fly.reset() }
   }
   Component.onCompleted: if (showing) { svc.startCacheCheck(); _open() }
+
+  // ── main screen: wallpaper preview on the Bottom layer, so it fills the whole screen and
+  //    bars (Top layer) stay drawn over it; the windows are hidden so nothing sits between ──
+  PanelWindow {
+    id: previewWin
+    screen: mainWin.screen
+    anchors { top: true; bottom: true; left: true; right: true }
+    visible: sel.showing && !sel.coverMode
+    color: "transparent"
+    exclusionMode: ExclusionMode.Ignore
+    mask: Region {}
+    WlrLayershell.namespace: "skwd-wall-minimal-preview"
+    WlrLayershell.layer: WlrLayer.Bottom
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+    Backdrop {
+      anchors.fill: parent
+      colors: mc
+      item: scene.backdropItem
+      solid: false
+      tint: 0
+      opacity: (sel._uiIn && scene.previewDiffers) ? 1 : 0
+      Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+    }
+  }
 
   // ── main screen: the picker ──
   PanelWindow {
@@ -133,12 +158,13 @@ Scope {
       swService: sw
       cfg: sel.cfg
       coverMode: sel.coverMode
+      externalBackdrop: !sel.coverMode
       // fades in towards the middle of the screen (no spring, no overshoot)
       opacity: sel._uiIn ? 1 : 0
       scale: sel._uiIn ? 1 : 0.94
       transformOrigin: Item.Center
-      Behavior on opacity { NumberAnimation { duration: sel._uiIn ? 380 : 220; easing.type: Easing.OutCubic } }
-      Behavior on scale { NumberAnimation { duration: sel._uiIn ? 420 : 220; easing.type: sel._uiIn ? Easing.OutQuart : Easing.InCubic } }
+      Behavior on opacity { NumberAnimation { duration: sel._uiIn ? 220 : 150; easing.type: Easing.OutCubic } }
+      Behavior on scale { NumberAnimation { duration: sel._uiIn ? 260 : 150; easing.type: sel._uiIn ? Easing.OutQuart : Easing.InCubic } }
       onCloseRequested: sel.requestClose()
       Component.onCompleted: forceActiveFocus()
     }
