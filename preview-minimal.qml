@@ -78,6 +78,11 @@ ShellRoot {
               var it = scene.plain(scene.model.get(Math.min(2, scene.model.count - 1)))
               menuTimer.it = it
               menuTimer.start()
+            } else if (s === "monitors" || s === "monitors-video") {
+              var want = s === "monitors" ? "static" : "video"
+              var pick = null
+              for (var i = 0; i < scene.model.count && !pick; i++) if (scene.model.get(i).type === want) pick = scene.plain(scene.model.get(i))
+              scene.openMonitorSheet(pick || scene.plain(scene.model.get(0)))
             } else if (s === "scrolled") {
               scene.forceActiveFocus()
             }

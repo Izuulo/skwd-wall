@@ -12,6 +12,8 @@ function _clampInt(v, lo, hi, def) {
   return Math.max(lo, Math.min(hi, Math.round(v)))
 }
 
+var DEFAULT_FONT = "Adwaita Sans"   // Inter-based UI sans (ships with GNOME / adwaita-fonts)
+
 function normalizeConfig(data) {
   var d = (data && typeof data === "object") ? data : {}
   var m = (d.minimalUi && typeof d.minimalUi === "object") ? d.minimalUi : {}
@@ -34,6 +36,7 @@ function normalizeConfig(data) {
     // hide all windows while open (Hyprland: switch to empty workspaces; elsewhere: cover the screens)
     hideWindows: _bool(m.hideWindows, _bool(m.coverOtherMonitors, true)),
     previewOnSelect: _bool(m.previewOnSelect, true),
+    font: (typeof m.font === "string" && m.font.trim()) ? m.font.trim() : DEFAULT_FONT,
     grid: {
       columns: _clampInt(g.columns, 2, 10, 5),
       thumbHeight: _clampInt(g.thumbHeight, 80, 400, 180)

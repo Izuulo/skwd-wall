@@ -63,7 +63,7 @@ QtObject {
   property color inversePrimary: primaryContainer
 
   // Shared look for the minimal UI
-  readonly property string font: "JetBrainsMono Nerd Font"
+  readonly property string font: Config.minimalUi.font || "Adwaita Sans"   // minimalUi.font in config.json
   readonly property string iconFont: "Symbols Nerd Font"
   readonly property int radiusThumb: 12
   readonly property int radiusPanel: 18

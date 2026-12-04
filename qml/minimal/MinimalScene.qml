@@ -68,6 +68,7 @@ FocusScope {
     if (pickMonitors || Config.wallpaperPerMonitor) { picker.open(it); return }
     doApply(it, null, null, null)
   }
+  function openMonitorSheet(it) { if (it) picker.open(it) }   // used by the preview harness
   function doApply(it, outputs, audioMap, volumeMap) {
     if (it.type === "we") service.applyWE(it.weId, outputs, audioMap, volumeMap)
     else if (it.type === "video") service.applyVideo(it.path, outputs, audioMap, volumeMap)
@@ -115,7 +116,7 @@ FocusScope {
   }
 
   function closeTop() {
-    if (picker.visible) { picker.visible = false; return true }
+    if (picker.visible) { picker._cancel(); return true }
     if (menu.open) { menu.close(); return true }
     if (sheet !== "") { sheet = ""; scene.forceActiveFocus(); return true }
     if (panel !== "") { panel = ""; scene.forceActiveFocus(); return true }
@@ -413,7 +414,7 @@ FocusScope {
     }
   }
 
-  MonitorPickerPopup {
+  MonitorSheet {
     id: picker
     anchors.fill: parent
     z: 40
