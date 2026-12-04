@@ -67,9 +67,9 @@ Flickable {
       }
       Chip {
         colors: sb.colors
-        text: "Cover other monitors"
-        checked: sb.cfg ? sb.cfg.coverOtherMonitors : true
-        onClicked: sb._set("coverOtherMonitors", !checked)
+        text: "Hide windows"
+        checked: sb.cfg ? sb.cfg.hideWindows : true
+        onClicked: sb._set("hideWindows", !checked)
       }
     }
 

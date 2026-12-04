@@ -31,7 +31,8 @@ function normalizeConfig(data) {
       audio: _bool(r.audio, true),
       settings: true          // always reachable, otherwise there is no way back
     },
-    coverOtherMonitors: _bool(m.coverOtherMonitors, true),
+    // hide all windows while open (Hyprland: switch to empty workspaces; elsewhere: cover the screens)
+    hideWindows: _bool(m.hideWindows, _bool(m.coverOtherMonitors, true)),
     previewOnSelect: _bool(m.previewOnSelect, true),
     grid: {
       columns: _clampInt(g.columns, 2, 10, 5),

@@ -55,6 +55,14 @@ Scope {
   }
   property bool _ready: false
 
+  // Hyprland: slide every window away by switching to empty workspaces (restored on close)
+  HyprWindowHider {
+    id: hider
+    active: sel.showing && sel.cfg.hideWindows
+  }
+  // without Hyprland, fall back to covering the screens with the wallpaper
+  readonly property bool coverMode: sel.cfg.hideWindows && !hider.available
+
   onShowingChanged: if (showing) svc.startCacheCheck()
   Component.onCompleted: if (showing) svc.startCacheCheck()
 
@@ -78,16 +86,19 @@ Scope {
       whService: wh
       swService: sw
       cfg: sel.cfg
+      coverMode: sel.coverMode
       opacity: sel.showing ? 1 : 0
-      Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+      scale: sel.showing ? 1 : 0.985
+      Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+      Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
       onCloseRequested: sel.showing = false
       Component.onCompleted: forceActiveFocus()
     }
   }
 
-  // ── other screens: hide the windows behind a tinted copy of the preview ──
+  // ── other screens (non-Hyprland only): hide the windows behind a tinted copy of the preview ──
   Variants {
-    model: sel.cfg.coverOtherMonitors
+    model: sel.coverMode
       ? Quickshell.screens.filter(s => s.name !== (mainWin.screen ? mainWin.screen.name : ""))
       : []
     PanelWindow {

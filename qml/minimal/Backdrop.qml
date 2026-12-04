@@ -11,6 +11,7 @@ Item {
   property var item: null          // { type, path, thumb } or null
   property string fallbackPath: "" // shown while nothing is selected (current wallpaper)
   property real tint: 0.28
+  property bool solid: true        // false: no base fill, so the real desktop shows until an image loads
 
   readonly property string _src: {
     if (item) {
@@ -28,7 +29,7 @@ Item {
   }
   Component.onCompleted: a.source = _src
 
-  Rectangle { anchors.fill: parent; color: bd.colors ? bd.colors.surface : "#131315" }
+  Rectangle { visible: bd.solid; anchors.fill: parent; color: bd.colors ? bd.colors.surface : "#131315" }
 
   Image {
     id: a

@@ -17,6 +17,7 @@ FocusScope {
   property var whService
   property var swService
   property var cfg: Config.minimalUi
+  property bool coverMode: false          // no compositor help: paint the wallpaper over the windows
   property bool previewMode: false        // offscreen preview: never apply anything
   signal closeRequested()
 
@@ -28,6 +29,9 @@ FocusScope {
   readonly property var backdropItem: (cfg.previewOnSelect && previewItem) ? previewItem
     : (currentPath ? { type: currentType, path: currentPath, thumb: "" } : null)
   property string toastText: ""
+  // overlay mode: only paint a backdrop while previewing something other than the current wallpaper
+  readonly property bool previewDiffers: !!(cfg.previewOnSelect && previewItem
+    && (previewItem.path !== currentPath || (previewItem.weId || "") !== (currentWeId || "")))
 
   readonly property bool railRight: cfg.rail.side === "right"
   readonly property var model: service ? service.filteredModel : null
@@ -199,6 +203,10 @@ FocusScope {
     anchors.fill: parent
     colors: scene.colors
     item: scene.backdropItem
+    solid: scene.coverMode
+    tint: scene.coverMode ? 0.28 : 0
+    opacity: (scene.coverMode || scene.previewDiffers) ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
   }
 
   // clicking empty space closes whatever is open, then the picker
@@ -276,15 +284,31 @@ FocusScope {
   Behavior on _leftInset { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
   Behavior on _rightInset { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
+  // frosted card the grid floats on, so it reads over any wallpaper
+  Rectangle {
+    id: gridCard
+    z: 1
+    x: grid.x - 14
+    y: grid.y - 14
+    width: grid.width + 28
+    height: grid.height + 14 + 40
+    radius: 18
+    color: scene.colors ? scene.colors.alpha(scene.colors.surface, 0.78) : "#c8131315"
+    border.width: 1
+    border.color: scene.colors ? scene.colors.alpha(scene.colors.outline, 0.18) : "#33ffffff"
+    opacity: grid.opacity
+  }
+
   WallGrid {
     id: grid
     z: 2
-    readonly property real _avail: scene.width - scene._leftInset - scene._rightInset
+    readonly property real _avail: scene.width - scene._leftInset - scene._rightInset - 28
     readonly property real _cell: Math.round(scene.cfg.grid.thumbHeight * 16 / 9) + 14
     width: Math.min(_avail, scene.cfg.grid.columns * _cell)
-    x: scene._leftInset + (_avail - width) / 2
-    y: 24
-    height: scene.height - 48
+    x: scene._leftInset + 14 + (_avail - width) / 2
+    // about four and a half rows, centred, so the desktop stays visible around the card
+    height: Math.min(scene.height - 200, Math.round(4.4 * (scene.cfg.grid.thumbHeight + 14)))
+    y: Math.round((scene.height - height - 26) / 2)
     colors: scene.colors
     model: scene.model
     service: scene.service
@@ -304,9 +328,9 @@ FocusScope {
   // count + key hints
   Text {
     z: 3
-    anchors.bottom: parent.bottom
-    anchors.bottomMargin: 14
+    y: gridCard.y + gridCard.height - 28
     x: grid.x + (grid.width - width) / 2
+    opacity: grid.opacity
     text: (scene.model ? scene.model.count : 0) + " wallpapers   ·   ↵ apply   ·   ctrl ↵ pick monitors   ·   / search   ·   esc close"
     font.family: scene.colors ? scene.colors.font : "monospace"
     font.pixelSize: 11

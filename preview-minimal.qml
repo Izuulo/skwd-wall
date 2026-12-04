@@ -48,6 +48,14 @@ ShellRoot {
           Component.onCompleted: startCacheCheck()
         }
 
+        // stands in for the real desktop (the picker itself is transparent on Hyprland)
+        Backdrop {
+          anchors.fill: parent
+          colors: mc
+          item: scene.currentPath ? { type: scene.currentType, path: scene.currentPath, thumb: "" } : null
+          tint: 0
+        }
+
         MinimalScene {
           id: scene
           anchors.fill: parent
