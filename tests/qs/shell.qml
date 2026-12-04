@@ -505,6 +505,18 @@ ShellRoot {
     check("minimal", r2.indexOf("steam") === -1 && r2.indexOf("settings") !== -1, "disabled item hidden got " + JSON.stringify(r2))
   }
 
+  function testMatugenColors(mc) {
+    if (!mc) return
+    check("matugen", Qt.colorEqual(mc.primary, "#9499b2"), "fallback primary got " + mc.primary)
+    mc.applyText('{"primary":"#112233","on_surface":"#eeeeee","surface_container_high":"#333333"}')
+    check("matugen", Qt.colorEqual(mc.primary, "#112233"), "primary from file got " + mc.primary)
+    check("matugen", Qt.colorEqual(mc.surfaceText, "#eeeeee"), "surfaceText from on_surface")
+    check("matugen", Qt.colorEqual(mc.surfaceVariant, "#333333"), "surfaceVariant from container_high")
+    check("matugen", Qt.colorEqual(mc.backgroundText, "#eeeeee"), "backgroundText follows")
+    mc.applyText("not json")
+    check("matugen", Qt.colorEqual(mc.primary, "#112233"), "bad json keeps colours")
+  }
+
   Component.onCompleted: {
     var qmlDir = Quickshell.env("SKWD_WALL_QML")
     if (!qmlDir) {
@@ -540,6 +552,7 @@ ShellRoot {
         root, "file://" + qmlDir + "/__minimal.qml").lib
     } catch (e) { root.fails.push("LOAD minimal/MinimalLogic.js: " + e) }
     testMinimalLogic(ML)
+    testMatugenColors(comp("minimal/MatugenColors.qml", { filePath: "" }))
     testColor(S ? S.color : null)
     testImage(S ? S.image : null)
     testMeta(S ? S.meta : null)

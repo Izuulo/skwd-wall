@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "services"
+import "minimal/MinimalLogic.js" as MinimalLogic
 
 QtObject {
     id: config
@@ -78,6 +79,12 @@ QtObject {
     readonly property string steamDir: _resolve(_data.paths?.steam)
 
     readonly property string mainMonitor: _data.monitor ?? ""
+
+    // Minimal picker UI (fork). See docs/superpowers/specs/2026-12-04-minimal-ui-design.md
+    readonly property var minimalUi: MinimalLogic.normalizeConfig(_data)
+    readonly property string selectorUi: Quickshell.env("SKWD_SELECTOR_UI") === "minimal" ? "minimal"
+        : Quickshell.env("SKWD_SELECTOR_UI") === "classic" ? "classic" : minimalUi.selectorUi
+    function resolvePath(path) { return _resolve(path) }
     readonly property string ollamaUrl: Quickshell.env("SKWD_OLLAMA_URL") || (_data.ollama?.url ?? "")
     readonly property string ollamaModel: _data.ollama?.model ?? ""
     readonly property string ollamaPrompt: _data.ollama?.prompt ?? ""
