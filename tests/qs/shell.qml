@@ -457,6 +457,54 @@ ShellRoot {
     svc.tagsDb = ({})
   }
 
+  function testMinimalLogic(L) {
+    if (!L) { root.fails.push("minimal: MinimalLogic.js not loaded"); return }
+    var d = L.normalizeConfig({})
+    check("minimal", d.selectorUi === "classic", "default selectorUi classic got " + d.selectorUi)
+    check("minimal", d.rail.side === "left", "default side left")
+    check("minimal", d.rail.filter && d.rail.wallhaven && d.rail.steam && d.rail.random && d.rail.lightDark && d.rail.effects && d.rail.audio, "all rail items default on")
+    check("minimal", d.rail.settings === true, "settings always on")
+    check("minimal", d.coverOtherMonitors === true && d.previewOnSelect === true, "cover+preview default on")
+    check("minimal", d.grid.columns === 5 && d.grid.thumbHeight === 180, "grid defaults got " + JSON.stringify(d.grid))
+    check("minimal", d.colorsFile === "~/.config/quickshell/lockscreen/colors.json", "default colorsFile")
+    var c = L.normalizeConfig({ selectorUi: "minimal", minimalUi: { rail: { steam: false, settings: false }, grid: { columns: 99, thumbHeight: 10 }, coverOtherMonitors: false } })
+    check("minimal", c.selectorUi === "minimal", "selectorUi minimal")
+    check("minimal", c.rail.steam === false && c.rail.wallhaven === true, "steam off, others on")
+    check("minimal", c.rail.settings === true, "settings cannot be disabled")
+    check("minimal", c.grid.columns === 10 && c.grid.thumbHeight === 80, "grid clamped got " + JSON.stringify(c.grid))
+    check("minimal", c.coverOtherMonitors === false, "cover off")
+    check("minimal", L.normalizeConfig({ selectorUi: "bogus" }).selectorUi === "classic", "unknown selectorUi -> classic")
+    check("minimal", L.normalizeConfig(null).selectorUi === "classic", "null data ok")
+
+    var m = L.mapMatugen({ primary: "#9499b2", on_primary: "#181e32", surface: "#131315", surface_container: "#201f21",
+                           surface_container_high: "#2a2a2b", on_surface: "#c2bfc1", on_surface_variant: "#9a99a1", outline: "#77777e" })
+    check("minimal", m.primary === "#9499b2" && m.primaryText === "#181e32", "primary/onPrimary mapped")
+    check("minimal", m.surfaceText === "#c2bfc1" && m.surfaceContainer === "#201f21", "surface mapped")
+    check("minimal", m.surfaceVariant === "#2a2a2b", "surfaceVariant falls back to surface_container_high got " + m.surfaceVariant)
+    check("minimal", m.surfaceVariantText === "#9a99a1" && m.outline === "#77777e", "variant text/outline")
+    check("minimal", m.background === "#131315" && m.backgroundText === "#c2bfc1", "background from surface")
+    check("minimal", !("tertiary" in m), "missing keys omitted")
+
+    check("minimal", L.gridNav(0, "right", 5, 12) === 1, "right")
+    check("minimal", L.gridNav(11, "right", 5, 12) === 11, "right clamps at end")
+    check("minimal", L.gridNav(0, "left", 5, 12) === 0, "left clamps at 0")
+    check("minimal", L.gridNav(2, "down", 5, 12) === 7, "down one row")
+    check("minimal", L.gridNav(9, "down", 5, 12) === 11, "down past end -> last")
+    check("minimal", L.gridNav(7, "up", 5, 12) === 2, "up one row")
+    check("minimal", L.gridNav(3, "up", 5, 12) === 3, "up on first row stays")
+    check("minimal", L.gridNav(4, "home", 5, 12) === 0 && L.gridNav(4, "end", 5, 12) === 11, "home/end")
+    check("minimal", L.gridNav(0, "pagedown", 5, 40) === 15 && L.gridNav(20, "pageup", 5, 40) === 5, "page = 3 rows")
+    check("minimal", L.gridNav(0, "down", 5, 0) === -1, "empty -> -1")
+    check("minimal", L.gridNav(-1, "right", 5, 3) === 0, "no selection -> first")
+
+    var r = L.railItems(L.normalizeConfig({}).rail)
+    var ids = r.map(function(x) { return x.id })
+    check("minimal", eq(ids, ["filter", "wallhaven", "steam", "random", "lightDark", "effects", "audio", "spacer", "settings"]), "rail order got " + JSON.stringify(ids))
+    check("minimal", r[0].kind === "panel" && r[1].kind === "sheet" && r[3].kind === "action" && r[6].kind === "panel" && r[8].kind === "sheet", "rail kinds")
+    var r2 = L.railItems(c.rail).map(function(x) { return x.id })
+    check("minimal", r2.indexOf("steam") === -1 && r2.indexOf("settings") !== -1, "disabled item hidden got " + JSON.stringify(r2))
+  }
+
   Component.onCompleted: {
     var qmlDir = Quickshell.env("SKWD_WALL_QML")
     if (!qmlDir) {
@@ -486,6 +534,12 @@ ShellRoot {
       return c.createObject(root, props || {})
     }
 
+    var ML = null
+    try {
+      ML = Qt.createQmlObject('import QtQuick\nimport "minimal/MinimalLogic.js" as L\nQtObject { property var lib: L }',
+        root, "file://" + qmlDir + "/__minimal.qml").lib
+    } catch (e) { root.fails.push("LOAD minimal/MinimalLogic.js: " + e) }
+    testMinimalLogic(ML)
     testColor(S ? S.color : null)
     testImage(S ? S.image : null)
     testMeta(S ? S.meta : null)
