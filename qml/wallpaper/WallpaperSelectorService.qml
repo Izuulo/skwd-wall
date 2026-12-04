@@ -44,6 +44,7 @@ QtObject {
   property var weatherDb: ({})
   property var favouritesDb: ({})
   property bool favouriteFilterActive: false
+  property string nameQuery: ""   // free-text filter on file name + tags (used by the minimal UI)
   property bool _favouritesLoaded: false
 
   function _loadFromDaemon() {
@@ -385,6 +386,7 @@ QtObject {
   }
 
   onFavouriteFilterActiveChanged: _debouncedUpdate.restart()
+  onNameQueryChanged: _debouncedUpdate.restart()
 
   onWeatherFilterActiveChanged: {
     if (weatherFilterActive && currentWeather.length === 0) {
@@ -474,6 +476,16 @@ QtObject {
       if (selectedTypeFilter !== "" && effectiveType !== selectedTypeFilter) continue
       if (selectedColorFilter !== -1 && hue !== selectedColorFilter) continue
       if (favouriteFilterActive && !isFavourite(item.name, item.weId)) continue
+      if (nameQuery !== "") {
+        var q = nameQuery.toLowerCase()
+        if (item.name.toLowerCase().indexOf(q) === -1) {
+          var qTags = tagsDb[lookupKey] || []
+          var tagHit = false
+          for (var qi = 0; qi < qTags.length; qi++)
+            if (String(qTags[qi]).toLowerCase().indexOf(q) !== -1) { tagHit = true; break }
+          if (!tagHit) continue
+        }
+      }
 
       if (selectedTags.length > 0) {
         var wallpaperTags = tagsDb[lookupKey] || []
