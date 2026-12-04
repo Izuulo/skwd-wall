@@ -11,7 +11,7 @@ Rectangle {
   property bool danger: false
   signal clicked()
 
-  readonly property color _accent: !colors ? "#9499b2" : danger ? colors.error : colors.primary
+  readonly property color _accent: !colors ? "#f2f2f2" : danger ? colors.error : colors.primary
   implicitWidth: row.implicitWidth + 28
   implicitHeight: 34
   radius: height / 2
@@ -49,5 +49,6 @@ Rectangle {
     : danger ? colors.error : colors.surfaceText
 
   HoverHandler { id: hover; enabled: b.enabled; cursorShape: Qt.PointingHandCursor }
-  TapHandler { enabled: b.enabled; onTapped: b.clicked() }
+  // ReleaseWithinBounds grabs the press, so a parent card's TapHandler never sees the click
+  TapHandler { enabled: b.enabled; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: b.clicked() }
 }

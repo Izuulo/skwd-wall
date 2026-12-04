@@ -58,7 +58,17 @@ Item {
   function _status(wp) { return (whService && wp) ? (whService.downloadStatus[wp.id] || "") : "" }
   function _progress(wp) { return (whService && wp) ? (whService.downloadProgress[wp.id] || 0) : 0 }
 
-  function _save(wp) { if (whService && wp && !_isLocal(wp)) whService.downloadWallpaper(wp.id, wp.path) }
+  property var _saving: ({})          // ids saved (not applied) -> toast when they finish
+  property string _toastText: ""
+  function _toast(msg) { _toastText = msg; toastHide.restart() }
+  Timer { id: toastHide; interval: 2200; onTriggered: wh._toastText = "" }
+  Timer { id: previewBack; interval: 900; onTriggered: wh._previewWp = null }
+
+  function _save(wp) {
+    if (!whService || !wp || _isLocal(wp)) return
+    _saving[wp.id] = true
+    whService.downloadWallpaper(wp.id, wp.path)
+  }
   function _apply(wp) {
     if (!whService || !wp) return
     if (_isLocal(wp)) { _applyLocal(wp.id); return }
@@ -85,10 +95,18 @@ Item {
       if (total === 0 || wh.whService.currentPage <= 1) grid.contentY = 0
     }
     function onDownloadFinished(wallhavenId, localPath) {
-      if (wallhavenId === wh._pendingApplyId && localPath !== "") {
+      if (wallhavenId === wh._pendingApplyId) {
         wh._pendingApplyId = ""
-        DaemonClient.applyStatic(localPath, [], [])
+        if (localPath !== "") DaemonClient.applyStatic(localPath, [], [])
+        else wh._toast("Download failed")
+        return
       }
+      if (!wh._saving[wallhavenId]) return
+      delete wh._saving[wallhavenId]
+      if (localPath === "") { wh._toast("Download failed"); return }
+      wh._toast("Wallpaper saved")
+      // saved from the preview: show the toast under it, then go back to the grid
+      if (wh._previewWp && wh._previewWp.id === wallhavenId) previewBack.restart()
     }
   }
 
@@ -437,7 +455,7 @@ Item {
           radius: frame.radius + 3
           color: "transparent"
           border.width: cell.local ? 2 : 0
-          border.color: wh.colors ? wh.colors.alpha(wh.colors.tertiary, 0.9) : "#9499b2"
+          border.color: wh.colors ? wh.colors.alpha(wh.colors.tertiary, 0.9) : "#f2f2f2"
         }
 
         // resolution pill
@@ -466,7 +484,7 @@ Item {
             text: "\u{f012c}"
             font.family: wh.colors ? wh.colors.iconFont : "Symbols Nerd Font"
             font.pixelSize: 13
-            color: wh.colors ? wh.colors.tertiary : "#9499b2"
+            color: wh.colors ? wh.colors.tertiary : "#f2f2f2"
           }
         }
 
@@ -480,7 +498,7 @@ Item {
           Rectangle {
             width: parent.width * Math.max(0.05, wh._progress(cell.wp))
             height: parent.height; radius: 2
-            color: wh.colors ? wh.colors.primary : "#9499b2"
+            color: wh.colors ? wh.colors.primary : "#f2f2f2"
             Behavior on width { NumberAnimation { duration: 150 } }
           }
         }
@@ -515,9 +533,9 @@ Item {
         }
       }
       HoverHandler { id: cellHover }
+      // a click only opens the preview; applying is always an explicit button
       TapHandler {
         acceptedButtons: Qt.LeftButton
-        onDoubleTapped: wh._apply(cell.wp)
         onTapped: wh._previewWp = cell.wp
       }
     }
@@ -670,6 +688,42 @@ Item {
           colors: wh.colors; primary: true; text: "Apply"
           onClicked: { wh._apply(preview.wp); wh._previewWp = null }
         }
+      }
+    }
+  }
+
+  // ── toast: "Wallpaper saved" etc. Sits under the image in the preview, at the bottom of the grid otherwise ──
+  Rectangle {
+    id: toast
+    z: 30
+    anchors.horizontalCenter: parent.horizontalCenter
+    anchors.bottom: parent.bottom
+    anchors.bottomMargin: wh._previewWp ? 58 : 16
+    width: toastRow.implicitWidth + 32
+    height: 38
+    radius: 19
+    color: wh.colors ? wh.colors.alpha(wh.colors.surfaceContainerHigh, 0.96) : "#f52a2a2b"
+    border.width: 1
+    border.color: wh._fg(0.12)
+    opacity: wh._toastText !== "" ? 1 : 0
+    visible: opacity > 0.01
+    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+    Row {
+      id: toastRow
+      anchors.centerIn: parent
+      spacing: 10
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        text: wh._toastText === "Download failed" ? "\u{f0026}" : "\u{f012c}"
+        font.family: wh.colors ? wh.colors.iconFont : "Symbols Nerd Font"
+        font.pixelSize: 15
+        color: wh._toastText === "Download failed" && wh.colors ? wh.colors.error : wh._fg(0.95)
+      }
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        text: wh._toastText
+        font.family: wh._font(); font.pixelSize: 13
+        color: wh._fg(0.95)
       }
     }
   }

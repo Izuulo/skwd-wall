@@ -139,8 +139,20 @@ FocusScope {
   Connections {
     target: scene.service
     function onModelUpdated() {
-      if (!scene._initialDone) { scene._initialDone = true; scene.selectInitial() }
-      else if (grid.currentIndex >= scene.model.count || grid.currentIndex < 0) grid.currentIndex = scene.model.count > 0 ? 0 : -1
+      if (!scene._initialDone) { scene._initialDone = true; scene.selectInitial(); return }
+      // keep the same wallpaper selected when files are added or removed (e.g. a Wallhaven
+      // save), instead of keeping the index and letting the preview jump to a neighbour
+      var keep = scene.previewItem
+      if (keep && scene.model) {
+        for (var i = 0; i < scene.model.count; i++) {
+          var it = scene.model.get(i)
+          if ((keep.weId && it.weId === keep.weId) || (!keep.weId && it.path && it.path === keep.path)) {
+            if (grid.currentIndex !== i) grid.currentIndex = i
+            return
+          }
+        }
+      }
+      if (grid.currentIndex >= scene.model.count || grid.currentIndex < 0) grid.currentIndex = scene.model.count > 0 ? 0 : -1
     }
     function onWallpaperApplyFailed(message) { scene.toast("Couldn't apply: " + message) }
   }
