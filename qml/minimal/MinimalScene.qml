@@ -347,8 +347,8 @@ FocusScope {
     z: 20
     colors: scene.colors
     open: scene.sheet !== ""
-    card: scene.sheet !== "effects"
-    contentWidth: (scene.sheet === "wallhaven" || scene.sheet === "steam") ? Math.min(1400, scene.width - 160) : -1
+    contentWidth: (scene.sheet === "wallhaven" || scene.sheet === "steam") ? Math.min(1400, scene.width - 160)
+      : scene.sheet === "effects" ? Math.min(1240, scene.width - 160) : -1
     content: scene.sheet === "wallhaven" ? whC
       : scene.sheet === "steam" ? swC
       : scene.sheet === "effects" ? fxC
@@ -375,9 +375,8 @@ FocusScope {
   }
   Component {
     id: fxC
-    EffectsPanel {
+    MinimalEffects {
       colors: scene.colors
-      effectsOpen: true
       selectedPath: (scene.previewItem && scene.previewItem.type === "static") ? scene.previewItem.path
         : (scene.currentType === "static" ? scene.currentPath : "")
       onCloseRequested: { scene.sheet = ""; scene.forceActiveFocus() }
