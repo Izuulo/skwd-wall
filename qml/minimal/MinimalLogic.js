@@ -14,6 +14,12 @@ function _clampInt(v, lo, hi, def) {
 
 var DEFAULT_FONT = "Adwaita Sans"   // Inter-based UI sans (ships with GNOME / adwaita-fonts)
 
+function _keys(v, dflt) {
+  if (!Array.isArray(v)) return dflt
+  return v.filter(function(k) { return typeof k === "string" && /^[A-Za-z0-9_ +]+$/.test(k) && k.trim() !== "" })
+          .map(function(k) { return k.trim() })
+}
+
 function normalizeConfig(data) {
   var d = (data && typeof data === "object") ? data : {}
   var m = (d.minimalUi && typeof d.minimalUi === "object") ? d.minimalUi : {}
@@ -39,6 +45,10 @@ function normalizeConfig(data) {
     // "white": fixed neutral palette, translucent white highlights (default)
     // "matugen": follow the wallpaper's matugen palette (colorsFile)
     accent: m.accent === "matugen" ? "matugen" : "white",
+    // Hyprland: while open, switch to a "skwd-wall" submap that only holds the picker's
+    // toggle keys, so workspace and other compositor keybinds can't act behind it
+    blockKeybinds: _bool(m.blockKeybinds, true),
+    toggleKeys: _keys(m.toggleKeys, ["ALT + X", "SUPER + ALT + W"]),
     font: (typeof m.font === "string" && m.font.trim()) ? m.font.trim() : DEFAULT_FONT,
     grid: {
       columns: _clampInt(g.columns, 2, 10, 5),

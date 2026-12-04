@@ -23,6 +23,30 @@ Item {
   readonly property bool available: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") !== null
                                     && Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") !== ""
 
+  // While hidden, Hyprland is put in a "skwd-wall" submap that only holds the picker's toggle
+  // keys, so workspace (and every other compositor) keybind can't act behind the picker; keys
+  // that aren't bound there go to the picker. Restore (and the exit watcher) always resets it.
+  property bool blockKeybinds: true
+  property var toggleKeys: ["ALT + X", "SUPER + ALT + W"]
+  property string toggleCommand: "skwd wall toggle"
+
+  readonly property string _submapEnter: {
+    if (!blockKeybinds) return ""
+    var keys = (toggleKeys || []).filter(function(k) { return /^[A-Za-z0-9_ +]+$/.test(k) })
+    if (keys.length === 0 || !/^[\w .\/-]+$/.test(toggleCommand)) return ""
+    var sig = keys.join("|")
+    var binds = keys.map(function(k) { return 'hl.bind("' + k + '", hl.dsp.exec_cmd("' + toggleCommand + '")) ' }).join("")
+    // define once per Hyprland Lua state (redefining adds duplicate binds); a submap needs at
+    // least one bind or Hyprland refuses to enter it
+    return 'pcall(function() '
+         + 'if skwd_wall_submap ~= "' + sig + '" then '
+         + 'hl.define_submap("skwd-wall", function() ' + binds + 'end) '
+         + 'skwd_wall_submap = "' + sig + '" end '
+         + 'hl.dispatch(hl.dsp.submap("skwd-wall")) end) '
+  }
+  readonly property string _submapReset:
+    'pcall(function() if hl.get_current_submap() == "skwd-wall" then hl.dispatch(hl.dsp.submap("reset")) end end) '
+
   property string _qsPid: ""
   property string _restoreLua: ""
   property bool _hidden: false
@@ -75,7 +99,8 @@ Item {
   }
 
   readonly property string _hideLua:
-      _animSwap
+      _submapEnter
+    + _animSwap
     + 'local used = {} '
     + 'for _, w in ipairs(hl.get_workspaces()) do if w.id then used[w.id] = true end end '   // special workspaces have no id
     + 'local act = hl.get_active_monitor() '
@@ -99,8 +124,9 @@ Item {
   // "DP-3=1=91 DP-1=6=92" (focused first) -> Lua that restores in reverse order
   function _buildRestore(spec) {
     var parts = spec.trim().split(/\s+/).filter(function(s) { return /^[^=\s"]+=\d+=\d+$/.test(s) })
-    if (parts.length === 0) return ""
-    var lua = _animSwap
+    // nothing was switched: still leave the submap
+    if (parts.length === 0) return _submapEnter !== "" ? _submapReset : ""
+    var lua = _submapReset + _animSwap
     for (var i = parts.length - 1; i >= 0; i--) {
       var p = parts[i].split("=")
       lua += 'do local m = hl.get_monitor("' + p[0] + '") '

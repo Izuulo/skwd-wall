@@ -67,6 +67,8 @@ Scope {
   HyprWindowHider {
     id: hider
     active: sel.showing && sel._hideNow && sel.cfg.hideWindows
+    blockKeybinds: sel.cfg.blockKeybinds
+    toggleKeys: sel.cfg.toggleKeys
     // Hyprland runs the slide back on its own; we only wait for the picker's fade-out
     onRestored: if (sel._closing) quitTimer.restart()
   }
