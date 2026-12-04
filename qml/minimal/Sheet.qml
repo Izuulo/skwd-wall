@@ -23,6 +23,7 @@ Item {
     MouseArea {
       anchors.fill: parent
       acceptedButtons: Qt.AllButtons
+      hoverEnabled: true          // swallow hover too, so nothing behind the sheet reacts
       onClicked: sheet.closeRequested()
       onWheel: function(w) { w.accepted = true }
     }

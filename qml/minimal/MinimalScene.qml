@@ -30,6 +30,8 @@ FocusScope {
   readonly property var backdropItem: (cfg.previewOnSelect && previewItem) ? previewItem
     : (currentPath ? { type: currentType, path: currentPath, thumb: "" } : null)
   property string toastText: ""
+  // a sheet (download menus, effects, settings) or the monitor picker owns all input
+  readonly property bool modal: sheet !== "" || picker.visible
   // overlay mode: only paint a backdrop while previewing something other than the current wallpaper
   readonly property bool previewDiffers: !!(cfg.previewOnSelect && previewItem
     && (previewItem.path !== currentPath || (previewItem.weId || "") !== (currentWeId || "")))
@@ -234,6 +236,7 @@ FocusScope {
   IconRail {
     id: rail
     z: 5
+    enabled: !scene.modal
     colors: scene.colors
     railCfg: scene.cfg.rail
     x: scene.railRight ? scene.width - width - 24 : 24
@@ -261,6 +264,7 @@ FocusScope {
   }
 
   Slot {
+    enabled: !scene.modal
     title: "Library"
     open: scene.panel === "filter"
     height: Math.min(scene.height - 120, filterBody.contentHeight + 52 + 20)
@@ -273,12 +277,14 @@ FocusScope {
     }
   }
   Slot {
+    enabled: !scene.modal
     title: "Audio"
     open: scene.panel === "audio"
     height: 260
     AudioPanel { anchors.fill: parent; colors: scene.colors }
   }
   Slot {
+    enabled: !scene.modal
     title: "Settings"
     open: scene.panel === "settings"
     height: Math.min(scene.height - 120, settingsBody.contentHeight + 52 + 20)
@@ -317,6 +323,7 @@ FocusScope {
   WallGrid {
     id: grid
     z: 2
+    enabled: !scene.modal      // no hover-select / clicks behind a sheet or the monitor picker
     readonly property real _avail: scene.width - scene._leftInset - scene._rightInset - 28
     readonly property real _cell: Math.round(scene.cfg.grid.thumbHeight * 16 / 9) + 14
     width: Math.min(_avail, scene.cfg.grid.columns * _cell)
