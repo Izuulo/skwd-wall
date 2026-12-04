@@ -348,7 +348,8 @@ FocusScope {
     colors: scene.colors
     open: scene.sheet !== ""
     contentWidth: (scene.sheet === "wallhaven" || scene.sheet === "steam") ? Math.min(1400, scene.width - 160)
-      : scene.sheet === "effects" ? Math.min(1240, scene.width - 160) : -1
+      : scene.sheet === "effects" ? Math.min(1240, scene.width - 160)
+      : scene.sheet === "advanced" ? Math.min(1100, scene.width - 160) : -1
     content: scene.sheet === "wallhaven" ? whC
       : scene.sheet === "steam" ? swC
       : scene.sheet === "effects" ? fxC
@@ -384,11 +385,10 @@ FocusScope {
   }
   Component {
     id: advC
-    SettingsPanel {
+    MinimalSettings {
       colors: scene.colors
       service: scene.service
-      settingsOpen: true
-      activeTab: "general"
+      previewMode: scene.previewMode
       onCloseRequested: { scene.sheet = ""; scene.forceActiveFocus() }
       onThemeChanged: function(scheme, mode, colorIndex) {
         if (scene.previewMode) return
