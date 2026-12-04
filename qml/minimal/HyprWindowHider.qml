@@ -51,15 +51,19 @@ Item {
       var ws = get("workspaces"), sp = get("specialWorkspace")
       var orig = _animSpec("workspaces", ws)
       var borrowed = sp ? _animSpec("workspaces", sp) : ""
-      if (!orig || !borrowed) return
-      // skwd_ws_orig survives across calls (and picker instances), so a quick close+reopen
-      // never saves the borrowed animation as the "original"
-      _animSwap = 'if skwd_ws_orig == nil then skwd_ws_orig = ' + orig + ' end '
+      if (!borrowed) return
+      // skwd_ws_base is the user's real workspaces animation and lives in Hyprland's Lua state,
+      // shared by every picker instance. It is only (re)taken from a reading that differs from
+      // the borrowed one: a picker opened while a previous switch is still borrowing reads the
+      // borrowed animation, and must never save that as the original.
+      var setBase = (orig && orig !== borrowed) ? 'skwd_ws_base = ' + orig + ' ' : ''
+      _animSwap = setBase
+                + 'if skwd_ws_base ~= nil then '
                 + 'if skwd_ws_timer then skwd_ws_timer:set_enabled(false) end '
-                + 'hl.animation(' + borrowed + ') '
-      _animBack = 'skwd_ws_timer = hl.timer(function() '
-                + 'if skwd_ws_orig ~= nil then hl.animation(skwd_ws_orig) skwd_ws_orig = nil end end, '
-                + '{ timeout = 1200, type = "oneshot" }) '
+                + 'hl.animation(' + borrowed + ') end '
+      _animBack = 'if skwd_ws_base ~= nil then skwd_ws_timer = hl.timer(function() '
+                + 'hl.animation(skwd_ws_base) end, '
+                + '{ timeout = 1200, type = "oneshot" }) end '
     } catch (e) { console.warn("HyprWindowHider: cannot read animations:", e) }
   }
 
