@@ -1,0 +1,15 @@
+AudioPanel 1.0 AudioPanel.qml
+Backdrop 1.0 Backdrop.qml
+Chip 1.0 Chip.qml
+FilterPanel 1.0 FilterPanel.qml
+IconRail 1.0 IconRail.qml
+MatugenColors 1.0 MatugenColors.qml
+MinimalScene 1.0 MinimalScene.qml
+MinimalSelector 1.0 MinimalSelector.qml
+RailButton 1.0 RailButton.qml
+SectionLabel 1.0 SectionLabel.qml
+SettingsBody 1.0 SettingsBody.qml
+Sheet 1.0 Sheet.qml
+SidePanel 1.0 SidePanel.qml
+ThumbMenu 1.0 ThumbMenu.qml
+WallGrid 1.0 WallGrid.qml

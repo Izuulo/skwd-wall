@@ -2,6 +2,8 @@
 # Render the minimal picker offscreen to a PNG without touching the desktop.
 #   tests/preview/run.sh [state] [out.png]
 # state: "" | filter | audio | settings | wallhaven | steam | effects | advanced | menu
+#   tests/preview/run.sh shell   -> load the real shell.qml offscreen with selectorUi=minimal and
+#                                  fail on any QML load error (catches missing qmldir entries etc.)
 # Uses a throwaway copy of the config (API keys blanked) so nothing real is written.
 DIR="$(cd "$(dirname "$0")" && pwd)"
 STATE="${1:-}"
@@ -29,5 +31,11 @@ export SKWD_WALL_INSTALL="$(cd "$DIR/../.." && pwd)"
 export SKWD_MINIMAL_PREVIEW_OUT="$OUT"
 export SKWD_MINIMAL_PREVIEW_STATE="$STATE"
 unset WAYLAND_DISPLAY
+if [ "$STATE" = "shell" ]; then
+  ERRS="$(QT_QPA_PLATFORM=offscreen timeout 12 qs -p "$SKWD_WALL_INSTALL/shell.qml" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' \
+    | grep -aE "WARN scene|ERROR|TypeError|ReferenceError|is not a type" | grep -v "No PanelWindow backend")"
+  if [ -n "$ERRS" ]; then echo "SHELL LOAD FAIL"; echo "$ERRS"; exit 1; fi
+  echo "SHELL LOAD OK"; exit 0
+fi
 QT_QPA_PLATFORM=offscreen timeout 40 qs -p "$DIR/../../preview-minimal.qml" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | { [ -n "$SKWD_PREVIEW_LOG" ] && cat || grep -aE "PREVIEW|ERROR|Error|TypeError|ReferenceError|WARN.*qml" | head -40; }
 echo "$OUT"
