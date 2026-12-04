@@ -14,3 +14,4 @@ SidePanel 1.0 SidePanel.qml
 ThumbMenu 1.0 ThumbMenu.qml
 WallGrid 1.0 WallGrid.qml
 HyprWindowHider 1.0 HyprWindowHider.qml
+FlyAwayLayer 1.0 FlyAwayLayer.qml

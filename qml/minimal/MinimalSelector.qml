@@ -50,21 +50,66 @@ Scope {
     onModelUpdated: if (!sel._ready) { sel._ready = true; sel.uiReady() }
     onWallpaperApplied: {
       sel.wallpaperChanged()
-      sel.showing = false
+      sel.requestClose()
     }
   }
   property bool _ready: false
 
-  // Hyprland: slide every window away by switching to empty workspaces (restored on close)
+  // ── open / close choreography (Hyprland) ──
+  // open:  capture window copies -> hide windows instantly -> copies fly out, picker fades in
+  // close: picker fades out, copies fly back -> restore windows instantly -> quit
+  property bool _hideNow: false    // HyprWindowHider active
+  property bool _uiIn: false       // picker faded in
+  property bool _closing: false
+  readonly property bool _flyMode: sel.cfg.hideWindows && hider.available
+
   HyprWindowHider {
     id: hider
-    active: sel.showing && sel.cfg.hideWindows
+    active: sel.showing && sel._hideNow && sel.cfg.hideWindows
+  }
+  FlyAwayLayer {
+    id: fly
+    enabled: sel._flyMode
+    onCaptured: {
+      sel._hideNow = true
+      sel._uiIn = true
+      Qt.callLater(function() { fly.away = true })
+    }
   }
   // without Hyprland, fall back to covering the screens with the wallpaper
   readonly property bool coverMode: sel.cfg.hideWindows && !hider.available
 
-  onShowingChanged: if (showing) svc.startCacheCheck()
-  Component.onCompleted: if (showing) svc.startCacheCheck()
+  function _open() {
+    _closing = false
+    closeTimer.stop(); quitTimer.stop()
+    if (_flyMode) fly.capture()
+    else _uiIn = true
+  }
+
+  function requestClose() {
+    if (!showing || _closing) return
+    _closing = true
+    _uiIn = false
+    fly.away = false
+    closeTimer.interval = fly.shown ? fly.duration + 60 : 220
+    closeTimer.restart()
+  }
+
+  Timer {
+    id: closeTimer
+    onTriggered: { sel._hideNow = false; quitTimer.restart() }   // restore runs with animations off
+  }
+  Timer {
+    id: quitTimer
+    interval: 90
+    onTriggered: { sel.showing = false }
+  }
+
+  onShowingChanged: {
+    if (showing) { svc.startCacheCheck(); _open() }
+    else { _uiIn = false; _hideNow = false; _closing = false; fly.reset() }
+  }
+  Component.onCompleted: if (showing) { svc.startCacheCheck(); _open() }
 
   // ── main screen: the picker ──
   PanelWindow {
@@ -88,11 +133,13 @@ Scope {
       swService: sw
       cfg: sel.cfg
       coverMode: sel.coverMode
-      opacity: sel.showing ? 1 : 0
-      scale: sel.showing ? 1 : 0.985
-      Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-      Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
-      onCloseRequested: sel.showing = false
+      // fades in towards the middle of the screen (no spring, no overshoot)
+      opacity: sel._uiIn ? 1 : 0
+      scale: sel._uiIn ? 1 : 0.94
+      transformOrigin: Item.Center
+      Behavior on opacity { NumberAnimation { duration: sel._uiIn ? 380 : 220; easing.type: Easing.OutCubic } }
+      Behavior on scale { NumberAnimation { duration: sel._uiIn ? 420 : 220; easing.type: sel._uiIn ? Easing.OutQuart : Easing.InCubic } }
+      onCloseRequested: sel.requestClose()
       Component.onCompleted: forceActiveFocus()
     }
   }
@@ -124,7 +171,7 @@ Scope {
       MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
-        onClicked: sel.showing = false
+        onClicked: sel.requestClose()
       }
     }
   }

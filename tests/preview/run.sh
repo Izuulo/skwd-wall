@@ -33,7 +33,21 @@ export SKWD_MINIMAL_PREVIEW_STATE="$STATE"
 unset WAYLAND_DISPLAY
 if [ "$STATE" = "shell" ]; then
   ERRS="$(QT_QPA_PLATFORM=offscreen timeout 12 qs -p "$SKWD_WALL_INSTALL/shell.qml" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' \
-    | grep -aE "WARN scene|ERROR|TypeError|ReferenceError|is not a type" | grep -v "No PanelWindow backend")"
+    | grep -aE "WARN scene|ERROR|TypeError|ReferenceError|is not a type" \
+    | python3 -c '
+import re, sys
+lines = sys.stdin.read().splitlines()
+# offscreen has no layer-shell: a custom type that holds a PanelWindow reports
+# "Type X unavailable" followed by "X.qml[..]: No PanelWindow backend loaded" (not a bug)
+skip = set()
+for i, l in enumerate(lines):
+    m = re.search(r"Type (\w+) unavailable", l)
+    if m and i + 1 < len(lines) and re.search(m.group(1) + r"\.qml\[.*No PanelWindow backend", lines[i + 1]):
+        skip.add(i)
+for i, l in enumerate(lines):
+    if i not in skip and "No PanelWindow backend" not in l:
+        print(l)
+')"
   if [ -n "$ERRS" ]; then echo "SHELL LOAD FAIL"; echo "$ERRS"; exit 1; fi
   echo "SHELL LOAD OK"; exit 0
 fi

@@ -3,8 +3,8 @@ import Quickshell
 import Quickshell.Io
 
 // Hides every window while the picker is open by switching each monitor to an empty
-// workspace (Hyprland plays its normal workspace animation, so the windows slide away and
-// the real wallpaper shows), then switches each monitor back on close.
+// workspace (with Hyprland's animations briefly off, so the switch is instant; FlyAwayLayer
+// animates copies of the windows instead), then switches each monitor back on close.
 //
 // The daemon SIGKILLs the UI when the toggle key is pressed again, so QML cannot be relied
 // on to restore. A detached watcher waits for this quickshell process to exit and runs the
@@ -25,8 +25,19 @@ Item {
   property string _restoreLua: ""
   property bool _hidden: false
 
+  // Workspace switches run with animations off (no slide, no spring shake); the previous
+  // value is put back by a oneshot timer once the switch has happened. skwd_anim is a
+  // global so a quick hide+restore does not save "off" as the original value.
+  readonly property string _animOff:
+      'if skwd_anim == nil then skwd_anim = hl.get_config("animations.enabled") end '
+    + 'hl.config({ animations = { enabled = false } }) '
+  readonly property string _animBack:
+      'hl.timer(function() if skwd_anim ~= nil then hl.config({ animations = { enabled = skwd_anim } }) skwd_anim = nil end end, '
+    + '{ timeout = 120, type = "oneshot" }) '
+
   readonly property string _hideLua:
-      'local used = {} '
+      _animOff
+    + 'local used = {} '
     + 'for _, w in ipairs(hl.get_workspaces()) do if w.id then used[w.id] = true end end '   // special workspaces have no id
     + 'local act = hl.get_active_monitor() '
     + 'local mons = {} '
@@ -43,19 +54,21 @@ Item {
     + '    m:set_workspace(id) '
     + '  end '
     + 'end '
+    + _animBack
     + 'return table.concat(out, " ")'
 
   // "DP-3=1=91 DP-1=6=92" (focused first) -> Lua that restores in reverse order
   function _buildRestore(spec) {
     var parts = spec.trim().split(/\s+/).filter(function(s) { return /^[^=\s"]+=\d+=\d+$/.test(s) })
-    var lua = ""
+    if (parts.length === 0) return ""
+    var lua = _animOff
     for (var i = parts.length - 1; i >= 0; i--) {
       var p = parts[i].split("=")
       lua += 'do local m = hl.get_monitor("' + p[0] + '") '
            + 'if m and m.active_workspace and m.active_workspace.id == ' + p[2]
            + ' then m:set_workspace(' + p[1] + ') end end '
     }
-    return lua
+    return lua + _animBack
   }
 
   function hide() {
