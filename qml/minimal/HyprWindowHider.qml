@@ -3,8 +3,10 @@ import Quickshell
 import Quickshell.Io
 
 // Hides every window while the picker is open by switching each monitor to an empty
-// workspace (with Hyprland's animations briefly off, so the switch is instant; FlyAwayLayer
-// animates copies of the windows instead), then switches each monitor back on close.
+// workspace, then switches each monitor back on close. The switch borrows the user's
+// specialWorkspace animation (e.g. slidevert on a spring, as used for scratchpads like
+// special:music), so the windows leave and return exactly like a scratchpad toggle. The
+// normal workspaces animation is put back by a Hyprland timer once the switch has finished.
 //
 // The daemon SIGKILLs the UI when the toggle key is pressed again, so QML cannot be relied
 // on to restore. A detached watcher waits for this quickshell process to exit and runs the
@@ -25,18 +27,44 @@ Item {
   property string _restoreLua: ""
   property bool _hidden: false
 
-  // Workspace switches run with animations off (no slide, no spring shake); the previous
-  // value is put back by a oneshot timer once the switch has happened. skwd_anim is a
-  // global so a quick hide+restore does not save "off" as the original value.
-  readonly property string _animOff:
-      'if skwd_anim == nil then skwd_anim = hl.get_config("animations.enabled") end '
-    + 'hl.config({ animations = { enabled = false } }) '
-  readonly property string _animBack:
-      'hl.timer(function() if skwd_anim ~= nil then hl.config({ animations = { enabled = skwd_anim } }) skwd_anim = nil end end, '
-    + '{ timeout = 120, type = "oneshot" }) '
+  // `hyprctl animations -j` entry -> hl.animation spec literal, or "" if unusable
+  function _animSpec(leaf, a) {
+    if (!a || !/^[\w:.-]*$/.test(a.bezier || "") || !/^[\w %.-]*$/.test(a.style || "")) return ""
+    var curve = (a.bezier || "").indexOf("spring:") === 0
+      ? 'spring = "' + a.bezier.slice(7) + '"'
+      : (a.bezier ? 'bezier = "' + a.bezier + '"' : "")
+    return '{ leaf = "' + leaf + '", enabled = ' + (a.enabled ? "true" : "false")
+      + (a.speed > 0 ? ", speed = " + a.speed : "")
+      + (curve ? ", " + curve : "")
+      + (a.style ? ', style = "' + a.style + '"' : "") + " }"
+  }
+
+  property string _animSwap: ""    // Lua run before the switch
+  property string _animBack: ""    // Lua run after it (Hyprland timer)
+  property bool _animsRead: false
+
+  function _readAnims(text) {
+    _animsRead = true
+    try {
+      var list = JSON.parse(text)[0]
+      var get = function(n) { for (var i = 0; i < list.length; i++) if (list[i].name === n) return list[i]; return null }
+      var ws = get("workspaces"), sp = get("specialWorkspace")
+      var orig = _animSpec("workspaces", ws)
+      var borrowed = sp ? _animSpec("workspaces", sp) : ""
+      if (!orig || !borrowed) return
+      // skwd_ws_orig survives across calls (and picker instances), so a quick close+reopen
+      // never saves the borrowed animation as the "original"
+      _animSwap = 'if skwd_ws_orig == nil then skwd_ws_orig = ' + orig + ' end '
+                + 'if skwd_ws_timer then skwd_ws_timer:set_enabled(false) end '
+                + 'hl.animation(' + borrowed + ') '
+      _animBack = 'skwd_ws_timer = hl.timer(function() '
+                + 'if skwd_ws_orig ~= nil then hl.animation(skwd_ws_orig) skwd_ws_orig = nil end end, '
+                + '{ timeout = 1200, type = "oneshot" }) '
+    } catch (e) { console.warn("HyprWindowHider: cannot read animations:", e) }
+  }
 
   readonly property string _hideLua:
-      _animOff
+      _animSwap
     + 'local used = {} '
     + 'for _, w in ipairs(hl.get_workspaces()) do if w.id then used[w.id] = true end end '   // special workspaces have no id
     + 'local act = hl.get_active_monitor() '
@@ -61,7 +89,7 @@ Item {
   function _buildRestore(spec) {
     var parts = spec.trim().split(/\s+/).filter(function(s) { return /^[^=\s"]+=\d+=\d+$/.test(s) })
     if (parts.length === 0) return ""
-    var lua = _animOff
+    var lua = _animSwap
     for (var i = parts.length - 1; i >= 0; i--) {
       var p = parts[i].split("=")
       lua += 'do local m = hl.get_monitor("' + p[0] + '") '
@@ -73,7 +101,7 @@ Item {
 
   function hide() {
     if (!available || _hidden || hideProc.running) return
-    if (_qsPid === "") return            // pidProc calls hide() again once it knows the pid
+    if (_qsPid === "" || !_animsRead) return   // pidProc / animProc call hide() again when ready
     hideProc.running = true
   }
 
@@ -87,7 +115,14 @@ Item {
   }
 
   onActiveChanged: active ? hide() : restore()
-  Component.onCompleted: if (available) pidProc.running = true
+  Component.onCompleted: if (available) { pidProc.running = true; animProc.running = true }
+
+  Process {
+    id: animProc
+    command: ["hyprctl", "animations", "-j"]
+    stdout: StdioCollector { onStreamFinished: { hider._readAnims(text); if (hider.active) hider.hide() } }
+    onExited: function(code) { if (code !== 0) { hider._animsRead = true; if (hider.active) hider.hide() } }
+  }
 
   Process {
     id: pidProc

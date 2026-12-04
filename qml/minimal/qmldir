@@ -2,7 +2,6 @@ AudioPanel 1.0 AudioPanel.qml
 Backdrop 1.0 Backdrop.qml
 Chip 1.0 Chip.qml
 FilterPanel 1.0 FilterPanel.qml
-FlyAwayLayer 1.0 FlyAwayLayer.qml
 HyprWindowHider 1.0 HyprWindowHider.qml
 IconRail 1.0 IconRail.qml
 MatugenColors 1.0 MatugenColors.qml

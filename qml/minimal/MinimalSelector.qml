@@ -57,28 +57,18 @@ Scope {
   property bool _ready: false
 
   // ── open / close choreography (Hyprland) ──
-  // open:  capture window copies -> hide windows instantly -> copies fly out, picker fades in
-  // close: picker fades out, copies fly back -> restore windows instantly -> quit
+  // open:  windows slide away (Hyprland, user's specialWorkspace animation), picker fades in
+  // close: picker fades out while the windows slide back, then quit
   property bool _hideNow: false    // HyprWindowHider active
   property bool _uiIn: false       // picker faded in
   property bool _closing: false
   property bool _applied: false
-  readonly property bool _flyMode: sel.cfg.hideWindows && hider.available
 
   HyprWindowHider {
     id: hider
     active: sel.showing && sel._hideNow && sel.cfg.hideWindows
-    // keep the copies up until the real windows are back, then give Hyprland two frames
+    // Hyprland runs the slide back on its own; we only wait for the picker's fade-out
     onRestored: if (sel._closing) quitTimer.restart()
-  }
-  FlyAwayLayer {
-    id: fly
-    enabled: sel._flyMode
-    onCaptured: {
-      sel._hideNow = true
-      sel._uiIn = true
-      Qt.callLater(function() { fly.away = true })
-    }
   }
   // without Hyprland, fall back to covering the screens with the wallpaper
   readonly property bool coverMode: sel.cfg.hideWindows && !hider.available
@@ -86,40 +76,30 @@ Scope {
   function _open() {
     _closing = false
     _applied = false
-    closeTimer.stop(); quitTimer.stop(); quitFallback.stop()
-    if (_flyMode) fly.capture()
-    else _uiIn = true
+    quitTimer.stop(); quitFallback.stop()
+    _hideNow = true
+    _uiIn = true
   }
 
   function requestClose() {
     if (!showing || _closing) return
     _closing = true
     _uiIn = false
-    fly.away = false
-    closeTimer.interval = fly.shown ? fly.returnDuration + 20 : 180
-    closeTimer.restart()
+    quitFallback.restart()
+    if (hider.active) _hideNow = false      // -> hider.restored() -> quitTimer
+    else quitTimer.restart()
   }
 
-  Timer {
-    id: closeTimer
-    // restore runs with animations off; quit follows hider.restored(). If nothing was hidden
-    // (hider inactive), the binding does not change, so quit directly.
-    onTriggered: {
-      quitFallback.restart()
-      if (hider.active) sel._hideNow = false
-      else quitTimer.restart()
-    }
-  }
   Timer { id: quitFallback; interval: 1000; onTriggered: sel.showing = false }   // hyprctl never answered
   Timer {
     id: quitTimer
-    interval: 40
+    interval: 200                          // picker fade-out
     onTriggered: { sel.showing = false }
   }
 
   onShowingChanged: {
     if (showing) { svc.startCacheCheck(); _open() }
-    else { _uiIn = false; _hideNow = false; _closing = false; _applied = false; quitFallback.stop(); fly.reset() }
+    else { _uiIn = false; _hideNow = false; _closing = false; _applied = false; quitFallback.stop() }
   }
   Component.onCompleted: if (showing) { svc.startCacheCheck(); _open() }
 
