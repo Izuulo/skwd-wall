@@ -74,9 +74,10 @@ Item {
 
       NumberAnimation { id: scrollAnim; target: grid; property: "contentY"; duration: 220; easing.type: Easing.OutCubic }
 
-      // Faster wheel than Flickable's default: one notch = one row, glided; notches that
+      // Faster wheel than Flickable's default: one notch = two rows, glided; notches that
       // arrive mid-glide add to the target so a quick spin covers many rows.
-      // Touchpads (pixelDelta) scroll directly at 1.5x.
+      // Only real touchpads use pixelDelta (2.5x): on Wayland Qt fills pixelDelta for
+      // high-res mouse wheels too, which made mouse scrolling crawl.
       readonly property real _minY: -topMargin
       readonly property real _maxY: Math.max(_minY, contentHeight - height + bottomMargin + originY)
       property real _wheelTarget: 0
@@ -85,12 +86,12 @@ Item {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: function(ev) {
           var dy
-          if (ev.pixelDelta.y !== 0) {
+          if (ev.device.type === PointerDevice.TouchPad && ev.pixelDelta.y !== 0) {
             wheelAnim.stop()
-            grid.contentY = Math.max(grid._minY, Math.min(grid._maxY, grid.contentY - ev.pixelDelta.y * 1.5))
+            grid.contentY = Math.max(grid._minY, Math.min(grid._maxY, grid.contentY - ev.pixelDelta.y * 2.5))
             return
           }
-          dy = -ev.angleDelta.y / 120 * grid.cellHeight
+          dy = -ev.angleDelta.y / 120 * grid.cellHeight * 2
           var from = wheelAnim.running ? grid._wheelTarget : grid.contentY
           grid._wheelTarget = Math.max(grid._minY, Math.min(grid._maxY, from + dy))
           scrollAnim.stop()

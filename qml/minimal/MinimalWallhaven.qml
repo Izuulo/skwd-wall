@@ -364,13 +364,13 @@ Item {
     WheelHandler {
       acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
       onWheel: function(ev) {
-        if (ev.pixelDelta.y !== 0) {
+        if (ev.device.type === PointerDevice.TouchPad && ev.pixelDelta.y !== 0) {
           wheelAnim.stop()
-          grid.contentY = Math.max(0, Math.min(grid._maxY, grid.contentY - ev.pixelDelta.y * 1.5))
+          grid.contentY = Math.max(0, Math.min(grid._maxY, grid.contentY - ev.pixelDelta.y * 2.5))
           return
         }
         var from = wheelAnim.running ? grid._wheelTarget : grid.contentY
-        grid._wheelTarget = Math.max(0, Math.min(grid._maxY, from - ev.angleDelta.y / 120 * grid.cellHeight))
+        grid._wheelTarget = Math.max(0, Math.min(grid._maxY, from - ev.angleDelta.y / 120 * grid.cellHeight * 2))
         wheelAnim.stop()
         wheelAnim.to = grid._wheelTarget
         wheelAnim.start()

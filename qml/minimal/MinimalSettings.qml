@@ -594,13 +594,13 @@ Item {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: function(ev) {
           var maxY = Math.max(0, flick.contentHeight - flick.height)
-          if (ev.pixelDelta.y !== 0) {
+          if (ev.device.type === PointerDevice.TouchPad && ev.pixelDelta.y !== 0) {
             wheelAnim.stop()
-            flick.contentY = Math.max(0, Math.min(maxY, flick.contentY - ev.pixelDelta.y * 1.5))
+            flick.contentY = Math.max(0, Math.min(maxY, flick.contentY - ev.pixelDelta.y * 2.5))
             return
           }
           var from = wheelAnim.running ? flick._target : flick.contentY
-          flick._target = Math.max(0, Math.min(maxY, from - ev.angleDelta.y / 120 * 120))
+          flick._target = Math.max(0, Math.min(maxY, from - ev.angleDelta.y / 120 * 240))
           wheelAnim.stop(); wheelAnim.to = flick._target; wheelAnim.start()
         }
       }
