@@ -288,7 +288,7 @@ Item {
         Rectangle {
           width: parent.width * Math.max(0.04, parent.p)
           height: parent.height; radius: 2
-          color: sw.colors ? sw.colors.primary : "#9499b2"
+          color: sw.colors ? sw.colors.primary : "#f2f2f2"
           Behavior on width { NumberAnimation { duration: 200 } }
         }
       }
@@ -430,7 +430,7 @@ Item {
           radius: mask.radius + 3
           color: "transparent"
           border.width: cell.installed ? 2 : 0
-          border.color: sw.colors ? sw.colors.alpha(sw.colors.tertiary, 0.9) : "#9499b2"
+          border.color: sw.colors ? sw.colors.alpha(sw.colors.tertiary, 0.9) : "#f2f2f2"
         }
 
         // stats
@@ -477,7 +477,7 @@ Item {
             text: "\u{f012c}"
             font.family: sw.colors ? sw.colors.iconFont : "Symbols Nerd Font"
             font.pixelSize: 13
-            color: sw.colors ? sw.colors.tertiary : "#9499b2"
+            color: sw.colors ? sw.colors.tertiary : "#f2f2f2"
           }
         }
         // queued / downloading pill
@@ -486,7 +486,7 @@ Item {
           anchors.left: parent.left; anchors.top: parent.top
           anchors.margins: 8
           width: busyText.implicitWidth + 14; height: 22; radius: 11
-          color: sw.colors ? sw.colors.alpha(sw.colors.primary, 0.85) : "#9499b2"
+          color: sw.colors ? sw.colors.alpha(sw.colors.primary, 0.85) : "#f2f2f2"
           Text {
             id: busyText
             anchors.centerIn: parent

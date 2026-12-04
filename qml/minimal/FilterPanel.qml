@@ -195,7 +195,7 @@ Flickable {
       font.family: fp.colors ? fp.colors.font : "monospace"
       font.pixelSize: 12
       font.underline: resetHover.hovered
-      color: fp.colors ? fp.colors.alpha(fp.colors.primary, 0.9) : "#9499b2"
+      color: fp.colors ? fp.colors.alpha(fp.colors.primary, 0.9) : "#f2f2f2"
       HoverHandler { id: resetHover; cursorShape: Qt.PointingHandCursor }
       TapHandler {
         onTapped: {

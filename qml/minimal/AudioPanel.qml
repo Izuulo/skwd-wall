@@ -68,14 +68,14 @@ Column {
       color: ap.colors ? ap.colors.alpha(ap.colors.surfaceText, 0.12) : "#333"
       Rectangle {
         width: Math.max(height, parent.width * slider.frac); height: parent.height; radius: 3
-        color: ap.colors ? ap.colors.primary : "#9499b2"
+        color: ap.colors ? ap.colors.primary : "#f2f2f2"
       }
     }
     Rectangle {
       x: (slider.width - width) * slider.frac
       anchors.verticalCenter: parent.verticalCenter
       width: 18; height: 18; radius: 9
-      color: ap.colors ? ap.colors.primary : "#9499b2"
+      color: ap.colors ? ap.colors.primary : "#f2f2f2"
       border.width: 3
       border.color: ap.colors ? ap.colors.surfaceContainer : "#201f21"
     }

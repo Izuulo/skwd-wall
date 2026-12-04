@@ -36,6 +36,9 @@ function normalizeConfig(data) {
     // hide all windows while open (Hyprland: switch to empty workspaces; elsewhere: cover the screens)
     hideWindows: _bool(m.hideWindows, _bool(m.coverOtherMonitors, true)),
     previewOnSelect: _bool(m.previewOnSelect, true),
+    // "white": fixed neutral palette, translucent white highlights (default)
+    // "matugen": follow the wallpaper's matugen palette (colorsFile)
+    accent: m.accent === "matugen" ? "matugen" : "white",
     font: (typeof m.font === "string" && m.font.trim()) ? m.font.trim() : DEFAULT_FONT,
     grid: {
       columns: _clampInt(g.columns, 2, 10, 5),

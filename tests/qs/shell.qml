@@ -477,6 +477,9 @@ ShellRoot {
     check("minimal", L.normalizeConfig({ minimalUi: { font: " Fira Sans " } }).font === "Fira Sans", "custom font trimmed")
     check("minimal", L.normalizeConfig({ minimalUi: { font: 3 } }).font === "Adwaita Sans", "bad font ignored")
     check("minimal", L.normalizeConfig({ minimalUi: { coverOtherMonitors: false } }).hideWindows === false, "legacy coverOtherMonitors honoured")
+    check("minimal", L.normalizeConfig({}).accent === "white", "accent defaults to white")
+    check("minimal", L.normalizeConfig({ minimalUi: { accent: "matugen" } }).accent === "matugen", "matugen accent opt-in")
+    check("minimal", L.normalizeConfig({ minimalUi: { accent: "blue" } }).accent === "white", "unknown accent -> white")
     check("minimal", L.normalizeConfig({ selectorUi: "bogus" }).selectorUi === "classic", "unknown selectorUi -> classic")
     check("minimal", L.normalizeConfig(null).selectorUi === "classic", "null data ok")
 
@@ -511,7 +514,11 @@ ShellRoot {
 
   function testMatugenColors(mc) {
     if (!mc) return
-    check("matugen", Qt.colorEqual(mc.primary, "#9499b2"), "fallback primary got " + mc.primary)
+    check("matugen", Qt.colorEqual(mc.primary, "#f2f2f2"), "fallback primary is white, got " + mc.primary)
+    mc.followMatugen = false
+    mc.applyText('{"primary":"#112233"}')
+    check("matugen", Qt.colorEqual(mc.primary, "#f2f2f2"), "white accent ignores the matugen file")
+    mc.followMatugen = true
     mc.applyText('{"primary":"#112233","on_surface":"#eeeeee","surface_container_high":"#333333"}')
     check("matugen", Qt.colorEqual(mc.primary, "#112233"), "primary from file got " + mc.primary)
     check("matugen", Qt.colorEqual(mc.surfaceText, "#eeeeee"), "surfaceText from on_surface")

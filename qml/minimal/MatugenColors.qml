@@ -3,9 +3,10 @@ import Quickshell.Io
 import ".."
 import "MinimalLogic.js" as L
 
-// Same colour property names as qml/Colors.qml, so the existing panels accept it as `colors`,
-// but filled from the user's matugen palette (by default the one the Quickshell lock screen
-// and overview read). Keys missing from the file keep the derived defaults below.
+// Same colour property names as qml/Colors.qml, so the existing panels accept it as `colors`.
+// By default (minimalUi.accent "white") the palette is fixed and neutral: greys with white
+// highlights, whatever the wallpaper. With accent "matugen" it is filled from the user's
+// matugen palette (colorsFile); keys missing from the file keep the defaults below.
 QtObject {
   id: c
 
@@ -18,7 +19,10 @@ QtObject {
     onLoaded: c.applyText(text())
   }
 
+  property bool followMatugen: Config.minimalUi.accent === "matugen"
+
   function applyText(text) {
+    if (!followMatugen) return
     var t = (text || "").trim()
     if (!t) return
     try { applyMap(L.mapMatugen(JSON.parse(t))) }
@@ -30,24 +34,24 @@ QtObject {
       if (c.hasOwnProperty(k)) c[k] = m[k]
   }
 
-  // Base palette (fallbacks = the lock screen palette at time of writing)
-  property color primary: "#9499b2"
-  property color primaryText: "#181e32"
-  property color primaryContainer: "#33394f"
+  // Base palette: neutral, white accents
+  property color primary: "#f2f2f2"
+  property color primaryText: "#141414"
+  property color primaryContainer: "#3a3a3c"
   property color primaryContainerText: Qt.lighter(primary, 1.35)
   property color primaryForeground: primaryText
-  property color secondary: "#9899a5"
+  property color secondary: "#d4d4d6"
   property color secondaryText: primaryText
   property color secondaryContainer: Qt.darker(secondary, 2.2)
   property color secondaryContainerText: Qt.lighter(secondary, 1.3)
-  property color tertiary: "#ab9872"
-  property color tertiaryText: "#1f1a10"
+  property color tertiary: "#e0e0e2"
+  property color tertiaryText: "#141414"
   property color tertiaryContainer: Qt.darker(tertiary, 2.2)
   property color tertiaryContainerText: Qt.lighter(tertiary, 1.3)
   property color surface: "#131315"
-  property color surfaceText: "#c2bfc1"
+  property color surfaceText: "#e4e4e6"
   property color surfaceVariant: surfaceContainerHigh
-  property color surfaceVariantText: "#9a99a1"
+  property color surfaceVariantText: "#a0a0a4"
   property color surfaceContainer: "#201f21"
   property color surfaceContainerHigh: "#2a2a2b"
   property color background: surface
@@ -56,7 +60,7 @@ QtObject {
   property color errorText: "#3b0906"
   property color errorContainer: Qt.darker(error, 2.4)
   property color errorContainerText: Qt.lighter(error, 1.3)
-  property color outline: "#77777e"
+  property color outline: "#7a7a7e"
   property color shadow: "#000000"
   property color inverseSurface: surfaceText
   property color inverseSurfaceText: surface
