@@ -103,11 +103,14 @@ Scope {
   }
   Component.onCompleted: if (showing) { svc.startCacheCheck(); _open() }
 
-  // ── main screen: wallpaper preview on the Bottom layer, so it fills the whole screen and
-  //    bars (Top layer) stay drawn over it; the windows are hidden so nothing sits between ──
-  PanelWindow {
-    id: previewWin
-    screen: mainWin.screen
+  // ── every screen: wallpaper preview on the Bottom layer, so it fills the whole screen and
+  //    bars (Top layer) stay drawn over it; the hider empties every monitor, so each one
+  //    shows the preview (other screens draw a copy of the main screen's backdrop item) ──
+  Variants {
+   model: sel.coverMode ? [] : Quickshell.screens
+   PanelWindow {
+    required property var modelData
+    screen: modelData
     anchors { top: true; bottom: true; left: true; right: true }
     visible: sel.showing && !sel.coverMode
     color: "transparent"
@@ -126,6 +129,7 @@ Scope {
       opacity: ((sel._uiIn || sel._applied) && scene.previewDiffers) ? 1 : 0
       Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     }
+   }
   }
 
   // ── main screen: the picker ──
