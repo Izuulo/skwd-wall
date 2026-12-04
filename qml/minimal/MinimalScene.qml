@@ -366,7 +366,7 @@ FocusScope {
   }
   Component {
     id: swC
-    SteamWorkshopBrowser {
+    MinimalSteam {
       colors: scene.colors
       swService: scene.swService
       browserVisible: true
