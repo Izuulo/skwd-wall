@@ -62,6 +62,7 @@ QtObject {
       console.log("[WSS] listWallpapers returned " + walls.length + " items")
       var items = []
       var newTags = {}, newColors = {}, newFavs = {}, newWeather = {}
+      var untagged = 0
 
       for (var i = 0; i < walls.length; i++) {
         var r = walls[i]
@@ -84,6 +85,7 @@ QtObject {
         })
 
         if (r.tags) try { newTags[key] = JSON.parse(r.tags) } catch(e) {}
+        if (!r.tags || r.tags === "[]") untagged++
         if (r.colors) try { newColors[key] = JSON.parse(r.colors) } catch(e) {}
         if (r.weather) try { newWeather[key] = JSON.parse(r.weather) } catch(e) {}
         if (r.favourite === 1) newFavs[key] = true
@@ -112,7 +114,18 @@ QtObject {
       _rebuildPopularTags()
       updateFilteredModel()
       _scanWeTitles()
+      service._maybeAutoTag(untagged)
     })
+  }
+
+  // fork: new wallpapers (Wallhaven/Workshop downloads, files dropped in the folder) get
+  // tagged by the daemon's Ollama pass, which only analyses what has no tags yet. Runs in the
+  // daemon, so it carries on after the picker closes; starting it twice is a no-op there.
+  function _maybeAutoTag(untagged) {
+    if (untagged <= 0 || !Config.ollamaEnabled || !Config.ollamaAutoTag) return
+    if (WallpaperAnalysisService.running) return
+    console.log("[WSS] auto-tag: " + untagged + " wallpapers without tags, starting analysis")
+    WallpaperAnalysisService.start()
   }
 
   function _scanWeTitles() {

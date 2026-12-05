@@ -90,6 +90,8 @@ QtObject {
     readonly property string ollamaPrompt: _data.ollama?.prompt ?? ""
     readonly property string ollamaConsolidationModel: _data.ollama?.consolidationModel ?? ""
     readonly property bool ollamaConsolidateEnabled: _data.ollama?.consolidateEnabled !== false
+    // fork: tag wallpapers that have no tags yet whenever the list loads (new downloads etc.)
+    readonly property bool ollamaAutoTag: _data.ollama?.autoTag !== false
 
     readonly property string locale: _data.general?.locale ?? ""
     readonly property bool closeOnSelection: _data.general?.closeOnSelection === true

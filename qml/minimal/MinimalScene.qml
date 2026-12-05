@@ -431,6 +431,8 @@ FocusScope {
     x: viewLoader.x + (viewLoader.width - width) / 2
     opacity: viewLoader.opacity
     text: (scene.model ? scene.model.count : 0) + " wallpapers   ·   "
+      + (WallpaperAnalysisService.running && WallpaperAnalysisService.total > 0
+         ? "tagging " + WallpaperAnalysisService.progress + "/" + WallpaperAnalysisService.total + "   ·   " : "")
       + (scene.view && scene.view.navHint ? scene.view.navHint + "   ·   " : "")
       + "↵ apply   ·   ctrl ↵ pick monitors   ·   / search   ·   esc close"
     font.family: scene.colors ? scene.colors.font : "monospace"
