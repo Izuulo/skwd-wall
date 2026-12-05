@@ -155,7 +155,7 @@ QtObject {
         // underneath, then makes this same wall.apply call itself (falls back to
         // a plain apply when the skwd-wallfx instance isn't running).
         if (Config.wallfxEnabled && Config.installDir !== "") {
-            var extra = {}
+            const extra = {}
             if (neighbors && neighbors.length) extra.neighbors = neighbors
             if (screens && screens.length) extra.screens = screens
             Quickshell.execDetached([Config.installDir + "/wallfx/wallfx", "apply",
