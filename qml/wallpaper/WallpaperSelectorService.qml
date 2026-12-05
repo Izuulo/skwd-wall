@@ -44,7 +44,11 @@ QtObject {
   property var weatherDb: ({})
   property var favouritesDb: ({})
   property bool favouriteFilterActive: false
-  property string nameQuery: ""   // free-text filter on file name + tags (used by the minimal UI)
+  property string nameQuery: ""   // free-text filter on name, Workshop title, tags (used by the minimal UI)
+  // Workshop items are named by their numeric id; their real title and Steam
+  // tags live in <weDir>/<id>/project.json. weId -> "title tag tag", loaded by
+  // _weTitleScan so the search can find them.
+  property var weSearchText: ({})
   property bool _favouritesLoaded: false
 
   function _loadFromDaemon() {
@@ -107,7 +111,39 @@ QtObject {
       FileMetadataService.loadFromDaemonData(walls)
       _rebuildPopularTags()
       updateFilteredModel()
+      _scanWeTitles()
     })
+  }
+
+  function _scanWeTitles() {
+    if (!service.weDir) return
+    _weTitleScan.running = false
+    _weTitleScan.running = true
+  }
+
+  property var _weTitleScan: Process {
+    command: ["python3", "-c",
+      "import json,os,sys\n" +
+      "d=sys.argv[1];out={}\n" +
+      "for n in os.listdir(d):\n" +
+      " try:\n" +
+      "  j=json.load(open(os.path.join(d,n,'project.json'),encoding='utf-8-sig'))\n" +
+      "  out[n]=' '.join([str(j.get('title') or '')]+[str(t) for t in (j.get('tags') or [])])\n" +
+      " except Exception: pass\n" +
+      "print(json.dumps(out))",
+      service.weDir]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { service.weSearchText = JSON.parse(text) } catch (e) { return }
+        if (service.nameQuery !== "") service.updateFilteredModel(true)
+      }
+    }
+  }
+
+  // Lower-case, with _ - . / and friends turned into spaces, so "asa yoru"
+  // matches "Asa_Yoru-war.mp4".
+  function _normSearch(str) {
+    return String(str || "").toLowerCase().replace(/[_\-.\/\\,:;()\[\]{}|+]+/g, " ")
   }
 
   function refreshFromDb() {
@@ -464,6 +500,7 @@ QtObject {
     _skipCrossfade = !!skipCrossfade
     _rebuildFolders()
 
+    var queryWords = _normSearch(nameQuery).split(" ").filter(function(w) { return w !== "" })
     var items = []
     for (var i = 0; i < _wallpaperData.length; i++) {
       var item = _wallpaperData[i]
@@ -473,19 +510,19 @@ QtObject {
       var hue = useOllama ? ollamaColor.hue : item.hue
       var saturation = useOllama ? (ollamaColor.saturation || 0) : (item.saturation || 0)
       var effectiveType = (item.type === "we" && item.videoFile) ? "video" : item.type
-      if (selectedFolder !== "*" && _folderOf(item) !== selectedFolder) continue
+      // A search looks through every folder, not just the open one.
+      if (queryWords.length === 0 && selectedFolder !== "*" && _folderOf(item) !== selectedFolder) continue
       if (selectedTypeFilter !== "" && effectiveType !== selectedTypeFilter) continue
       if (selectedColorFilter !== -1 && hue !== selectedColorFilter) continue
       if (favouriteFilterActive && !isFavourite(item.name, item.weId)) continue
-      if (nameQuery !== "") {
-        var q = nameQuery.toLowerCase()
-        if (item.name.toLowerCase().indexOf(q) === -1) {
-          var qTags = tagsDb[lookupKey] || []
-          var tagHit = false
-          for (var qi = 0; qi < qTags.length; qi++)
-            if (String(qTags[qi]).toLowerCase().indexOf(q) !== -1) { tagHit = true; break }
-          if (!tagHit) continue
-        }
+      if (queryWords.length > 0) {
+        var hay = _normSearch(item.name + " " + (item.weId ? (weSearchText[item.weId] || "") : "")
+          + " " + (item.videoFile ? item.videoFile.substring(item.videoFile.lastIndexOf("/") + 1) : "")
+          + " " + (tagsDb[lookupKey] || []).join(" "))
+        var allHit = true
+        for (var qi = 0; qi < queryWords.length; qi++)
+          if (hay.indexOf(queryWords[qi]) === -1) { allHit = false; break }
+        if (!allHit) continue
       }
 
       if (selectedTags.length > 0) {
