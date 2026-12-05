@@ -32,7 +32,9 @@ Sheet 1.0 Sheet.qml
 SidePanel 1.0 SidePanel.qml
 SlicesView 1.0 SlicesView.qml
 ThumbBadges 1.0 ThumbBadges.qml
-ThumbMenu 1.0 ThumbMenu.qml
 ViewFilterBar 1.0 ViewFilterBar.qml
 WallGrid 1.0 WallGrid.qml
 WallView 1.0 WallView.qml
+CardFlip 1.0 CardFlip.qml
+CardBack 1.0 CardBack.qml
+CardOutline 1.0 CardOutline.qml

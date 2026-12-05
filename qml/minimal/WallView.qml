@@ -14,6 +14,8 @@ import QtQuick
 //   fn   navigate(key) key: left right up down home end pageup pagedown;
 //                      move currentIndex, scroll it into view, return true if handled
 //   sig  activated(item, pickMonitors), contextRequested(item, x, y)  (x, y in view coords)
+//   out  contextIndex / contextRect, cardShape, cardRadius   (what CardFlip lifts out)
+//   in   liftedIndex   (host.liftedIndex) the card CardFlip has lifted out: draw it hidden
 //
 // Each view declares positionAt and navigate itself.
 Item {
@@ -42,6 +44,14 @@ Item {
   signal activated(var item, bool pickMonitors)
   signal contextRequested(var item, real x, real y)
 
+  // Right click turns the card over (CardFlip). click() records which card and where it is
+  // (view coords) before contextRequested; while it is lifted out, the view hides it.
+  property int contextIndex: -1
+  property rect contextRect: Qt.rect(0, 0, 0, 0)
+  property string cardShape: "rect"          // "rect" | "hex"
+  property real cardRadius: colors ? colors.radiusThumb : 12
+  readonly property int liftedIndex: host && host.liftedIndex !== undefined ? host.liftedIndex : -1
+
   function isApplied(m) {
     if (!m) return false
     return (!!m.weId && m.weId === currentWeId) || (!!m.path && m.path === currentPath)
@@ -69,13 +79,31 @@ Item {
     keyboardNav = false
     if (currentIndex !== idx && !busy) currentIndex = idx
   }
-  // Left click applies (ctrl = pick monitors), right click opens the menu.
+  // Where card idx is, in our coordinates (null when its delegate isn't built). Views tag
+  // the card's MouseArea with objectName "card-<idx>": the same item click() measures.
+  function cardRect(idx) {
+    const name = "card-" + idx
+    const find = function(it) {
+      if (it.objectName === name) return it
+      const kids = it.children
+      for (let i = 0; i < kids.length; i++) {
+        const r = find(kids[i])
+        if (r) return r
+      }
+      return null
+    }
+    const a = find(wv)
+    return a ? a.mapToItem(wv, 0, 0, a.width, a.height) : null
+  }
+  // Left click applies (ctrl = pick monitors), right click turns the card over.
   function click(area, mouse, idx) {
     keyboardNav = false
     currentIndex = idx
     const it = model.get(idx)
     if (mouse.button === Qt.RightButton) {
       const p = area.mapToItem(wv, mouse.x, mouse.y)
+      contextIndex = idx
+      contextRect = area.mapToItem(wv, 0, 0, area.width, area.height)
       contextRequested(it, p.x, p.y)
     } else {
       activated(it, !!(mouse.modifiers & Qt.ControlModifier))

@@ -8,7 +8,7 @@ import "MinimalLogic.js" as L
 
 // The whole minimal picker for one screen: backdrop, icon rail, slide-out panels,
 // the wallpaper view (grid / coverflow / filmstrip / slices / hex), sheets for the big
-// tools and the right-click menu.
+// tools and the card flip (right click).
 // MinimalSelector owns the window and services; this item owns the interaction.
 FocusScope {
   id: scene
@@ -32,7 +32,12 @@ FocusScope {
     : (currentPath ? { type: currentType, path: currentPath, thumb: "" } : null)
   property string toastText: ""
   // a sheet (download menus, effects, settings) or the monitor picker owns all input
-  readonly property bool modal: sheet !== "" || picker.visible
+  readonly property bool modal: sheet !== "" || picker.visible || flip.open
+  // the card CardFlip has lifted out of the view (the view hides it)
+  readonly property int liftedIndex: flip.liftIndex
+  // the flip's scrim, and a way to turn it back, for windows outside this one (bar strip)
+  readonly property real flipScrim: flip.scrim
+  function closeFlip() { flip.hide() }
   // overlay mode: only paint a backdrop while previewing something other than the current wallpaper
   readonly property bool previewDiffers: !!(cfg.previewOnSelect && previewItem
     && (previewItem.path !== currentPath || (previewItem.weId || "") !== (currentWeId || "")))
@@ -114,13 +119,54 @@ FocusScope {
     toast(mode === "light" ? "Light theme" : "Dark theme")
   }
 
-  function openMenuFor(it, px, py) {
-    if (it) menu.popup(it, service.isFavourite(it.name, it.weId), px, py)
+  // ── turn a card over (right click, or i for the selected one) ──
+  function cardData(idx) {
+    if (!model || idx < 0 || idx >= model.count) return null
+    var it = model.get(idx)
+    var d = plain(it)
+    d.mtime = it.mtime || 0
+    d.applyCount = it.applyCount || 0
+    return d
+  }
+  function flipCard(idx, r) {
+    var d = cardData(idx)
+    if (!d || !view) return
+    var p = view.mapToItem(scene, r.x, r.y, r.width, r.height)
+    flip.show(d, idx, p, view.cardShape, view.cardRadius)
+  }
+  // keyboard: lifts the selected card out of its slot (scrolled into view first when it
+  // has no delegate yet)
+  function flipCurrent() {
+    if (!view || view.currentIndex < 0) return
+    let r = view.cardRect(view.currentIndex)
+    if (!r) {
+      view.positionAt(view.currentIndex)
+      r = view.cardRect(view.currentIndex)
+    }
+    if (!r) {
+      const w = Math.min(320, viewLoader.width / 3)
+      const h = view.cardShape === "hex" ? w * 1.06 : w * 9 / 16
+      r = Qt.rect((viewLoader.width - w) / 2, (viewLoader.height - h) / 2, w, h)
+    }
+    flipCard(view.currentIndex, r)
+  }
+  function cardAction(what, it) {
+    if (what === "focus") { scene.forceActiveFocus(); return }
+    if (what === "toast") { toast(it.text); return }
+    if (!it) return
+    if (what === "favourite") { service.toggleFavourite(it.name, it.weId); return }
+    flip.hide()
+    scene.forceActiveFocus()
+    if (what === "apply") applyItem(it, false)
+    else if (what === "monitors") applyItem(it, true)
+    else if (what === "effects") { previewItem = it; panel = ""; sheet = "effects" }
+    else if (what === "steam") service.openSteamPage(it.weId)
+    else if (what === "delete") deleteItem(it)
   }
 
   function closeTop() {
     if (picker.visible) { picker._cancel(); return true }
-    if (menu.open) { menu.close(); return true }
+    if (flip.open) { flip.hide(); scene.forceActiveFocus(); return true }
     if (sheet !== "") { sheet = ""; scene.forceActiveFocus(); return true }
     if (panel !== "") { panel = ""; scene.forceActiveFocus(); return true }
     return false
@@ -189,8 +235,13 @@ FocusScope {
     case Qt.Key_K: if (!ctrl) k = "up"; break
     case Qt.Key_J: if (!ctrl) k = "down"; break
     }
-    if (sheet !== "" || picker.visible) {
-      if (e.key === Qt.Key_Escape) { closeTop(); e.accepted = true }
+    if (sheet !== "" || picker.visible || flip.open) {
+      if (e.key === Qt.Key_Escape || (flip.open && !picker.visible && e.key === Qt.Key_I)) { closeTop(); e.accepted = true }
+      return
+    }
+    if ((e.key === Qt.Key_I && !ctrl) || e.key === Qt.Key_Menu) {
+      flipCurrent()
+      e.accepted = true
       return
     }
     if (k !== "") {
@@ -358,9 +409,8 @@ FocusScope {
   }
 
   // Clicks on the card, between thumbnails, around the search bar or just past
-  // the card's edge are "inside": they only dismiss the right-click menu and
-  // take keyboard focus back, never close the picker. Padded so a near miss
-  // still counts.
+  // the card's edge are "inside": they only take keyboard focus back, never
+  // close the picker. Padded so a near miss still counts.
   MouseArea {
     z: 1
     readonly property real pad: 40
@@ -370,7 +420,7 @@ FocusScope {
     height: viewLoader.height + 14 + filterBar.height + 40 + pad * 2
     enabled: !scene.modal
     acceptedButtons: Qt.LeftButton | Qt.RightButton
-    onClicked: { if (menu.open) menu.close(); scene.forceActiveFocus() }
+    onClicked: scene.forceActiveFocus()
     onWheel: function(w) { w.accepted = false }
   }
 
@@ -403,8 +453,7 @@ FocusScope {
     }
     function onActivated(it, pick) { scene.applyItem(scene.plain(it), pick) }
     function onContextRequested(it, px, py) {
-      var p = scene.view.mapToItem(scene, px, py)
-      scene.openMenuFor(scene.plain(it), p.x, p.y)
+      scene.flipCard(scene.view.contextIndex, scene.view.contextRect)
     }
   }
 
@@ -499,20 +548,18 @@ FocusScope {
     }
   }
 
-  ThumbMenu {
-    id: menu
+  CardFlip {
+    id: flip
     anchors.fill: parent
     z: 30
     colors: scene.colors
-    onChosen: function(action) {
-      var it = menu.item
-      if (!it) return
-      if (action === "apply") scene.applyItem(it, false)
-      else if (action === "monitors") scene.applyItem(it, true)
-      else if (action === "favourite") scene.service.toggleFavourite(it.name, it.weId)
-      else if (action === "effects") { scene.previewItem = it; scene.panel = ""; scene.sheet = "effects" }
-      else if (action === "steam") scene.service.openSteamPage(it.weId)
-      else if (action === "delete") scene.deleteItem(it)
+    service: scene.service
+    onAction: function(what, it) { scene.cardAction(what, it) }
+    onTagSearch: function(tag) {
+      flip.hide()
+      scene.service.nameQuery = tag
+      scene.forceActiveFocus()
+      scene.toast("Showing wallpapers tagged " + tag)
     }
   }
 

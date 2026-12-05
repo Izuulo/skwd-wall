@@ -119,6 +119,7 @@ WallView {
           id: card
           anchors.fill: parent
           anchors.margins: 7
+          opacity: wg.liftedIndex === cell.index ? 0 : 1
           scale: cell.selected ? 1.04 : 1.0
           Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
           z: cell.selected ? 2 : 1
@@ -183,6 +184,7 @@ WallView {
 
         MouseArea {
           id: cellMouse
+          objectName: "card-" + cell.index   // WallView.cardRect() finds it
           anchors.fill: parent
           anchors.margins: 7
           hoverEnabled: true

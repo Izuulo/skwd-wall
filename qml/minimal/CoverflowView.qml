@@ -32,6 +32,7 @@ WallView {
   readonly property real slotW: Math.round(cardW * 0.44)     // scroll step = one card
   readonly property real sideBase: 0.6                       // scale of the first neighbour
   readonly property real radius: colors ? Math.max(4, colors.radiusThumb * 0.6) : 8
+  cardRadius: radius
 
   // ── navigation ──
   function navigate(key) {
@@ -117,6 +118,7 @@ WallView {
         id: card
         anchors.centerIn: parent
         width: cv.cardW
+        opacity: cv.liftedIndex === slot.index ? 0 : 1
         height: cv.cardH
         scale: slot.sc
         transform: Matrix4x4 {
@@ -199,6 +201,7 @@ WallView {
         // left: centre card applies, side cards come to the centre; right: menu
         MouseArea {
           id: cardMouse
+          objectName: "card-" + slot.index   // WallView.cardRect() finds it
           anchors.fill: parent
           cursorShape: Qt.PointingHandCursor
           acceptedButtons: Qt.LeftButton | Qt.RightButton

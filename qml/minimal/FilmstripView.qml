@@ -100,6 +100,7 @@ WallView {
         Item {
           id: card
           width: fv.cardWidth
+          opacity: fv.liftedIndex === cell.index ? 0 : 1
           height: fv.cardHeight
           anchors.centerIn: parent
           anchors.horizontalCenterOffset: fv.currentIndex < 0 || cell.selected ? 0
@@ -177,6 +178,7 @@ WallView {
 
         MouseArea {
           id: cellMouse
+          objectName: "card-" + cell.index   // WallView.cardRect() finds it
           anchors.fill: card
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor

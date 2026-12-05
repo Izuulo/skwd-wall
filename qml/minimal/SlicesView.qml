@@ -22,6 +22,7 @@ WallView {
   implicitWidth: availWidth                  // the ends fade out, so use the whole width
   implicitHeight: stripHeight + captionHeight
   framed: false                              // sits straight on the wallpaper
+  cardRadius: 6
   navHint: "←→ browse"
   busy: list.moving || list.scrolling
 
@@ -95,6 +96,7 @@ WallView {
         width: (selected ? sv.expandedWidth : sv.narrowWidth) + s
         height: list.height
         z: selected ? 2 : 1
+        opacity: sv.liftedIndex === slice.index ? 0 : 1
         Behavior on width {
           enabled: !sv._instant
           NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
@@ -208,6 +210,7 @@ WallView {
 
         MouseArea {
           id: sliceMouse
+          objectName: "card-" + slice.index   // WallView.cardRect() finds it
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor

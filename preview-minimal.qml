@@ -74,7 +74,7 @@ ShellRoot {
             var s = root.state
             if (s === "filter" || s === "audio" || s === "settings") scene.panel = s
             else if (s === "wallhaven" || s === "steam" || s === "effects" || s === "advanced") scene.sheet = s
-            else if (s === "menu") {
+            else if (s === "menu" || s === "flip") {
               var it = scene.plain(scene.model.get(Math.min(2, scene.model.count - 1)))
               menuTimer.it = it
               menuTimer.start()
@@ -93,7 +93,11 @@ ShellRoot {
           id: menuTimer
           property var it
           interval: 10
-          onTriggered: scene.openMenuFor(it, 1100, 500)
+          onTriggered: {
+            var i = Math.min(2, scene.model.count - 1)
+            if (scene.view) scene.view.currentIndex = i
+            scene.flipCurrent()
+          }
         }
         Timer {
           id: grabTimer

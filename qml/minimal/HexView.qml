@@ -28,6 +28,7 @@ WallView {
   implicitHeight: Math.min(availHeight, Math.round(3 * _rowStep + _cellH + fade * 1.2))
   navHint: ""
   busy: rows.moving
+  cardShape: "hex"
 
   // bumped on any model change so hexes re-read model.get(idx)
   property int _rev: 0
@@ -173,6 +174,7 @@ WallView {
             readonly property bool selected: hv.currentIndex === idx
             readonly property bool isCurrent: hv.isApplied(m)
             visible: m !== null
+            opacity: hv.liftedIndex === idx ? 0 : 1
             x: (hv.width - hv.implicitWidth) / 2 + index * hv._cellW
                + (row.index % 2 ? hv._cellW / 2 : 0) + hv.gap / 2
             y: hv.gap / 2
@@ -249,6 +251,7 @@ WallView {
 
             MouseArea {
               id: cellMouse
+              objectName: "card-" + idx   // WallView.cardRect() finds it
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor

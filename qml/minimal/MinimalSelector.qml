@@ -240,6 +240,33 @@ Scope {
     }
   }
 
+  // ── the strip the bars reserve above the picker (the picker window stops below it):
+  // dimmed with the flipped card's scrim, and blurred by Hyprland once it is dark enough
+  // (layer rule on skwd-wall-minimal-dim, ignore_alpha 0.3) ──
+  PanelWindow {
+    id: barDim
+    readonly property real gap: mainWin.screen ? mainWin.screen.height - mainWin.height : 0
+    screen: mainWin.screen
+    anchors { top: true; left: true; right: true }
+    implicitHeight: Math.max(1, gap)
+    visible: sel.showing && gap > 0 && scene.flipScrim > 0
+    color: "transparent"
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.namespace: "skwd-wall-minimal-dim"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    Rectangle {
+      anchors.fill: parent
+      color: "black"
+      opacity: scene.flipScrim
+    }
+    MouseArea {
+      anchors.fill: parent
+      acceptedButtons: Qt.AllButtons
+      onPressed: scene.closeFlip()
+    }
+  }
+
   // ── other screens (non-Hyprland only): hide the windows behind a tinted copy of the preview ──
   Variants {
     model: sel.coverMode
