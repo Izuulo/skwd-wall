@@ -9,6 +9,8 @@ QtObject {
 
     readonly property bool connected: _socket.connected
     property bool ready: false
+    // the last apply went to wallfx's helper (a transition will play; see wallfx/wallfx STATE)
+    property bool lastApplyFx: false
 
     property bool cacheRunning: false
     property int cacheProgress: 0
@@ -158,11 +160,13 @@ QtObject {
             const extra = {}
             if (neighbors && neighbors.length) extra.neighbors = neighbors
             if (screens && screens.length) extra.screens = screens
+            client.lastApplyFx = true
             Quickshell.execDetached([Config.installDir + "/wallfx/wallfx", "apply",
                                      "--extra", JSON.stringify(extra), path].concat(outputs || []))
             if (callback) callback({ok: true})
             return
         }
+        client.lastApplyFx = false
         var params = {type: "static", path: path}
         if (outputs && outputs.length > 0) params.outputs = outputs
         if (neighbors && neighbors.length > 0) params.neighbors = neighbors
@@ -170,6 +174,7 @@ QtObject {
         call("wall.apply", params, callback)
     }
     function applyVideo(path, outputs, neighbors, screens, audioMap, volumeMap, callback) {
+        client.lastApplyFx = false
         var params = {type: "video", path: path}
         if (outputs && outputs.length > 0) params.outputs = outputs
         if (neighbors && neighbors.length > 0) params.neighbors = neighbors
@@ -179,6 +184,7 @@ QtObject {
         call("wall.apply", params, callback)
     }
     function applyWE(weId, screens, audioMap, volumeMap, callback) {
+        client.lastApplyFx = false
         var params = {type: "we", we_id: weId, screens: screens || []}
         if (audioMap) params.outputs_audio = audioMap
         if (volumeMap) params.outputs_volume = volumeMap

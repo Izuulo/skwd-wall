@@ -51,6 +51,8 @@ function normalizeConfig(data) {
     // hide all windows while open (Hyprland: switch to empty workspaces; elsewhere: cover the screens)
     hideWindows: _bool(m.hideWindows, _bool(m.coverOtherMonitors, true)),
     previewOnSelect: _bool(m.previewOnSelect, true),
+    // after applying, keep the windows hidden until the wallfx transition has played
+    waitForTransition: _bool(m.waitForTransition, false),
     // "white": fixed neutral palette, translucent white highlights (default)
     // "matugen": follow the wallpaper's matugen palette (colorsFile)
     accent: m.accent === "matugen" ? "matugen" : "white",

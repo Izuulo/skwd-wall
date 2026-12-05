@@ -94,6 +94,13 @@ Flickable {
         checked: sb.cfg ? sb.cfg.hideWindows : true
         onClicked: sb._set("hideWindows", !checked)
       }
+      Chip {
+        colors: sb.colors
+        text: "Wait for transition"
+        visible: !sb.cfg || sb.cfg.hideWindows
+        checked: sb.cfg ? sb.cfg.waitForTransition : false
+        onClicked: sb._set("waitForTransition", !checked)
+      }
     }
 
     Item { width: 1; height: 2; visible: gridCols.visible }

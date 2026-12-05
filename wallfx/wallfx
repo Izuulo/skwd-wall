@@ -45,6 +45,11 @@ import sys
 HOME = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.realpath(__file__))
 CACHE = os.path.join(HOME, ".cache", "wallfx")
+# One word: where the current change is. The fx instance writes its phase
+# (loading/run/held/fadeout/idle); `apply` writes "preparing" while it gets the
+# maps ready and "skip" when it hands over to a plain apply. The picker watches
+# it to keep the windows away until the transition has played.
+STATE = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "skwd-wallfx.state")
 VENV = os.path.join(HOME, ".local", "share", "wallfx")
 VENV_PY = os.path.join(VENV, "venv", "bin", "python")
 FX_SHELL = os.path.join(HERE, "shell.qml")
@@ -592,12 +597,30 @@ def awww_current():
     return out
 
 
+def _state(word):
+    try:
+        with open(STATE, "w", encoding="utf-8") as f:
+            f.write(word)
+    except OSError:
+        pass
+
+
 def apply(img, outputs, extra):
+    _state("preparing")
+    try:
+        return _apply(img, outputs, extra)
+    except BaseException:
+        _state("skip")
+        raise
+
+
+def _apply(img, outputs, extra):
     img = os.path.realpath(img)
     # A video or Wallpaper Engine scene is covering awww: what awww shows is not
     # what is on screen, so there is nothing to transition from.
     if not os.path.isfile(img) or not img.lower().endswith(IMAGE_EXTS) \
             or _running("mpvpaper", "linux-wallpaper", "skwd-paper") or not _running("awww-daemon"):
+        _state("skip")
         return 0 if daemon_apply(img, outputs, extra) else 1
     olds = awww_current()
     kind, field, line = choose(img)
@@ -608,6 +631,7 @@ def apply(img, outputs, extra):
                        capture_output=True, text=True)
     if r.returncode != 0 or "ok" not in r.stdout:
         # The fx instance is not running: apply it the plain way.
+        _state("skip")
         return 0 if daemon_apply(img, outputs, extra) else 1
     return 0
 

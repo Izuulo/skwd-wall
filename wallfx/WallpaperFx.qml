@@ -70,6 +70,12 @@ Scope {
     readonly property int screenCount: screens.instances.length
     readonly property bool active: phase !== "idle"
 
+    // The phase, for the picker (it can keep the windows away until we are done).
+    // Not atomic: a rename would leave a watcher on the old file.
+    FileView { id: stateFile; path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/skwd-wallfx.state"; atomicWrites: false }
+    onPhaseChanged: stateFile.setText(root.phase)
+    Component.onCompleted: stateFile.setText(root.phase)
+
     function lifted(c) {
         // the burning edge has to light up even when the colour is dark
         return Qt.hsla(c.hslHue, Math.max(c.hslSaturation, 0.55),

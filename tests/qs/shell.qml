@@ -513,6 +513,8 @@ ShellRoot {
     check("minimal", L.normalizeConfig({ minimalUi: { coverOtherMonitors: false } }).hideWindows === false, "legacy coverOtherMonitors honoured")
     check("minimal", L.normalizeConfig({}).accent === "white", "accent defaults to white")
     check("minimal", L.normalizeConfig({}).blockKeybinds === true, "keybinds blocked by default")
+    check("minimal", L.normalizeConfig({}).waitForTransition === false, "wait for transition off by default")
+    check("minimal", L.normalizeConfig({ minimalUi: { waitForTransition: true } }).waitForTransition === true, "wait for transition on")
     check("minimal", L.normalizeConfig({ minimalUi: { blockKeybinds: false } }).blockKeybinds === false, "keybind block opt-out")
     check("minimal", JSON.stringify(L.normalizeConfig({}).toggleKeys) === JSON.stringify(["ALT + X", "SUPER + ALT + W"]), "default toggle keys")
     check("minimal", JSON.stringify(L.normalizeConfig({ minimalUi: { toggleKeys: ["SUPER + W", "bad\"key", 3] } }).toggleKeys) === JSON.stringify(["SUPER + W"]), "toggle keys sanitised")

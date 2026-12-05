@@ -60,3 +60,16 @@ Unit tests in `tests/qs` (config normalization, `rowNav`, `viewFile`), offscreen
 screenshots with `SKWD_PREVIEW_VIEW=<view> [SKWD_PREVIEW_AUTOHIDE=1] tests/preview/run.sh`,
 lint must not add warnings, then a live check on the GPU path (masks and blur are off
 in the offscreen software renderer).
+
+## Wait for the transition
+
+`minimalUi.waitForTransition` (default off; "Wait for transition" chip under Behaviour,
+shown while "Hide windows" is on). After an apply that went to wallfx
+(`DaemonClient.lastApplyFx`), the picker fades out but the windows stay on their hidden
+workspaces until the transition has played. wallfx reports progress in
+`$XDG_RUNTIME_DIR/skwd-wallfx.state` (one word): the helper writes `preparing`, then
+`skip` if it fell back to a plain apply; the fx instance writes its phase (`loading`,
+`run`, `held`, `fadeout`, `idle`). The picker restores on `idle` after a phase, or on
+`skip`. If nothing is written within 3 s (wallfx not running) it restores, and it caps
+the wait at 25 s (a first cut-out can take 20 s). Any click or key during the wait
+restores at once. The preview steps aside once the transition is on screen.

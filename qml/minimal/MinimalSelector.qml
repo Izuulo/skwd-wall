@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
 import QtQuick
 import ".."
 import "../services"
@@ -87,10 +88,57 @@ Scope {
     if (!showing || _closing) return
     _closing = true
     _uiIn = false
+    if (_applied && cfg.waitForTransition && hider.active && DaemonClient.lastApplyFx) {
+      _holding = true; _fxSeen = false; _fxPlaying = false
+      quitFallback.stop()
+      holdStart.restart(); holdCap.restart()
+      holdCatcher.forceActiveFocus()
+      return
+    }
     quitFallback.restart()
     if (hider.active) _hideNow = false      // -> hider.restored() -> quitTimer
     else quitTimer.restart()
   }
+
+  // ── minimalUi.waitForTransition: after an apply that went to wallfx, the picker fades out
+  //    but the windows stay away until the transition has played. wallfx writes where it is to
+  //    a state file: "preparing" (the helper is getting the maps ready), then the fx phases
+  //    loading/run/held/fadeout and "idle" when done, or "skip" when it fell back to a plain
+  //    apply. A click or key brings the windows back early. ──
+  property bool _holding: false
+  property bool _fxSeen: false       // the transition has started since the hold began
+  property bool _fxPlaying: false    // ... and is on screen: the preview can step aside
+
+  FileView {
+    id: fxState
+    path: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/skwd-wallfx.state"
+    watchChanges: sel.showing
+    property bool _fresh: false      // only react to writes, not to the first read
+    onFileChanged: { _fresh = true; reload() }
+    onLoaded: if (_fresh) { _fresh = false; sel._fxPhase(text().trim()) }
+  }
+
+  function _fxPhase(p) {
+    if (!_holding || p === "") return
+    if (p === "skip" || (p === "idle" && _fxSeen)) { _endHold(); return }
+    if (p === "idle") return         // a write left over from before this transition
+    holdStart.stop()
+    if (p === "preparing") return
+    _fxSeen = true
+    if (p !== "loading") _fxPlaying = true
+  }
+
+  function _endHold() {
+    if (!_holding) return
+    _holding = false
+    holdStart.stop(); holdCap.stop()
+    quitFallback.restart()
+    if (hider.active) _hideNow = false      // -> hider.restored() -> quitTimer
+    else quitTimer.restart()
+  }
+
+  Timer { id: holdStart; interval: 3000; onTriggered: sel._endHold() }   // wallfx never answered
+  Timer { id: holdCap; interval: 25000; onTriggered: sel._endHold() }    // a first cut-out takes up to 20 s
 
   Timer { id: quitFallback; interval: 1000; onTriggered: sel.showing = false }   // hyprctl never answered
   Timer {
@@ -101,7 +149,10 @@ Scope {
 
   onShowingChanged: {
     if (showing) { svc.startCacheCheck(); _open() }
-    else { _uiIn = false; _hideNow = false; _closing = false; _applied = false; quitFallback.stop() }
+    else {
+      _uiIn = false; _hideNow = false; _closing = false; _applied = false; quitFallback.stop()
+      _holding = false; _fxPlaying = false; holdStart.stop(); holdCap.stop()
+    }
   }
   Component.onCompleted: if (showing) { svc.startCacheCheck(); _open() }
 
@@ -128,7 +179,7 @@ Scope {
       item: scene.backdropItem
       solid: false
       tint: 0
-      opacity: ((sel._uiIn || sel._applied) && scene.previewDiffers) ? 1 : 0
+      opacity: ((sel._uiIn || sel._applied) && scene.previewDiffers && !sel._fxPlaying) ? 1 : 0
       Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     }
    }
@@ -163,8 +214,19 @@ Scope {
       transformOrigin: Item.Center
       Behavior on opacity { NumberAnimation { duration: sel._uiIn ? 220 : 180; easing.type: sel._uiIn ? Easing.OutCubic : Easing.InOutQuad } }
       Behavior on scale { NumberAnimation { duration: sel._uiIn ? 260 : 180; easing.type: sel._uiIn ? Easing.OutQuart : Easing.InOutQuad } }
+      enabled: !sel._holding
       onCloseRequested: sel.requestClose()
       Component.onCompleted: forceActiveFocus()
+    }
+
+    // waiting for the transition (the picker has faded out): any click or key ends the wait
+    MouseArea {
+      id: holdCatcher
+      anchors.fill: parent
+      visible: sel._holding
+      acceptedButtons: Qt.AllButtons
+      onPressed: sel._endHold()
+      Keys.onPressed: function(e) { e.accepted = true; sel._endHold() }
     }
   }
 
