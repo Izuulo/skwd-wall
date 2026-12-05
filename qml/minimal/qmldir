@@ -1,7 +1,10 @@
 AudioPanel 1.0 AudioPanel.qml
 Backdrop 1.0 Backdrop.qml
 Chip 1.0 Chip.qml
+CoverflowView 1.0 CoverflowView.qml
+FilmstripView 1.0 FilmstripView.qml
 FilterPanel 1.0 FilterPanel.qml
+HexView 1.0 HexView.qml
 HyprWindowHider 1.0 HyprWindowHider.qml
 IconRail 1.0 IconRail.qml
 MatugenColors 1.0 MatugenColors.qml
@@ -25,6 +28,7 @@ SectionLabel 1.0 SectionLabel.qml
 SettingsBody 1.0 SettingsBody.qml
 Sheet 1.0 Sheet.qml
 SidePanel 1.0 SidePanel.qml
+SlicesView 1.0 SlicesView.qml
 ThumbBadges 1.0 ThumbBadges.qml
 ThumbMenu 1.0 ThumbMenu.qml
 WallGrid 1.0 WallGrid.qml
