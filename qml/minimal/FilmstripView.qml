@@ -23,7 +23,7 @@ WallView {
   readonly property real _push: (big - small) * cardWidth / 2
   readonly property int pad: 22         // room above/below for the scaled card + ring
   readonly property int captionHeight: 30
-  property real fade: Math.min(180, width * 0.14)   // px of fade at left and right
+  property real fade: Math.min(320, width * 0.2)    // px at left and right that blur, then fade out
   implicitWidth: availWidth
   implicitHeight: Math.min(availHeight, cardHeight + 2 * pad + captionHeight)
   framed: true
@@ -57,18 +57,14 @@ WallView {
 
   Item {
     id: content
+    // soft ends: the strip blurs, then fades out, towards both sides (GPU path)
+    layer.enabled: fv.fx
+    layer.effect: EdgeFade { fade: fv.fade }
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: parent.top
     height: fv.cardHeight + 2 * fv.pad
     clip: !fv.fx                      // the mask layer clips on the GPU path
-    layer.enabled: fv.fx
-    layer.effect: MultiEffect {
-      maskEnabled: true
-      maskSource: fadeMask
-      maskThresholdMin: 0.0
-      maskSpreadAtMin: 1.0
-    }
 
     ListView {
       id: strip
@@ -227,22 +223,4 @@ WallView {
     color: fv.colors ? fv.colors.alpha(fv.colors.surfaceText, 0.85) : "#ddd"
   }
 
-  // horizontal alpha mask: transparent -> opaque over `fade` px at both ends
-  Item {
-    id: fadeMask
-    width: content.width
-    height: content.height
-    layer.enabled: true
-    visible: false
-    Rectangle {
-      anchors.fill: parent
-      gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.0; color: "transparent" }
-        GradientStop { position: Math.min(0.45, fv.fade / Math.max(1, fv.width)); color: "white" }
-        GradientStop { position: Math.max(0.55, 1 - fv.fade / Math.max(1, fv.width)); color: "white" }
-        GradientStop { position: 1.0; color: "transparent" }
-      }
-    }
-  }
 }

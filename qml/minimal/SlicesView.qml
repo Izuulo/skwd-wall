@@ -16,12 +16,12 @@ WallView {
   readonly property real gap: 8
   readonly property real skew: Math.round(stripHeight * Math.tan(13 * Math.PI / 180))
   readonly property real expandedWidth: Math.round(Math.min(stripHeight * 16 / 9, availWidth * 0.62))
-  property real fade: 90                     // px of fade at the left and right edges
+  property real fade: Math.min(260, width * 0.18)  // px at left and right that blur, then fade out
   property bool _instant: false              // positionAt: no width / scroll animation
 
-  implicitWidth: Math.min(availWidth, expandedWidth + skew + 14 * (narrowWidth + gap))
+  implicitWidth: availWidth                  // the ends fade out, so use the whole width
   implicitHeight: stripHeight + captionHeight
-  framed: true
+  framed: false                              // sits straight on the wallpaper
   navHint: "←→ browse"
   busy: list.moving || list.scrolling
 
@@ -63,15 +63,11 @@ WallView {
 
   Item {
     id: content
+    // soft ends: the strip blurs, then fades out, towards both sides (GPU path)
+    layer.enabled: sv.fx
+    layer.effect: EdgeFade { fade: sv.fade }
     width: parent.width
     height: sv.stripHeight
-    layer.enabled: sv.fx
-    layer.effect: MultiEffect {
-      maskEnabled: true
-      maskSource: fadeMask
-      maskThresholdMin: 0.0
-      maskSpreadAtMin: 1.0
-    }
 
     ListView {
       id: list
@@ -257,25 +253,9 @@ WallView {
     text: sv.currentItem ? (sv.currentItem.name || "") : ""
     font.family: sv.colors ? sv.colors.font : "monospace"
     font.pixelSize: 13
-    color: sv.colors ? sv.colors.alpha(sv.colors.surfaceText, 0.8) : "#ccc"
+    color: sv.colors ? sv.colors.alpha(sv.colors.surfaceText, 0.9) : "#ccc"
+    style: Text.Raised                       // no card behind it: keep it readable on any wallpaper
+    styleColor: "#90000000"
   }
 
-  // horizontal alpha mask: transparent -> opaque over `fade` px at both ends
-  Item {
-    id: fadeMask
-    width: content.width
-    height: content.height
-    layer.enabled: true
-    visible: false
-    Rectangle {
-      anchors.fill: parent
-      gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.0; color: "transparent" }
-        GradientStop { position: Math.min(0.45, sv.fade / Math.max(1, sv.width)); color: "white" }
-        GradientStop { position: Math.max(0.55, 1 - sv.fade / Math.max(1, sv.width)); color: "white" }
-        GradientStop { position: 1.0; color: "transparent" }
-      }
-    }
-  }
 }
