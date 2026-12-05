@@ -41,6 +41,7 @@ import os
 import random
 import subprocess
 import sys
+import time
 
 HOME = os.path.expanduser("~")
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -614,18 +615,81 @@ def apply(img, outputs, extra):
         raise
 
 
+def _monitors():
+    try:
+        return json.loads(subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True,
+                                         text=True, timeout=3).stdout or "[]")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []
+
+
+def _windows_showing(outputs):
+    """Is any window on screen on these outputs? (The picker's window hider moves them all
+    away while it waits for the transition; without it a screenshot would show windows.)"""
+    mons = [m for m in _monitors() if not outputs or m.get("name") in outputs]
+    if not mons:
+        return True
+    shown = set()
+    for m in mons:
+        shown.add((m.get("activeWorkspace") or {}).get("id"))
+        sp = (m.get("specialWorkspace") or {}).get("id")
+        if sp:
+            shown.add(sp)
+    try:
+        clients = json.loads(subprocess.run(["hyprctl", "clients", "-j"], capture_output=True,
+                                            text=True, timeout=3).stdout or "[]")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return True
+    return any(c.get("mapped") and not c.get("hidden")
+               and (c.get("workspace") or {}).get("id") in shown for c in clients)
+
+
+def _ensure_awww():
+    """skwd-daemon stops awww-daemon when it starts a scene; bring it back."""
+    if not _running("awww-daemon"):
+        subprocess.Popen(["awww-daemon"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    for _ in range(40):
+        try:
+            if subprocess.run(["awww", "query"], capture_output=True, timeout=2).returncode == 0:
+                return True
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        time.sleep(0.1)
+    return False
+
+
+def _shoot_covers(outputs, started):
+    """{output: png} of what is on screen now: the scene / video the transition starts
+    from. Waits for the picker to have faded out first (260 ms, plus its flip card)."""
+    names = outputs or [m.get("name") for m in _monitors() if m.get("name")]
+    time.sleep(max(0.0, started + 0.55 - time.monotonic()))
+    out = {}
+    run = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    for n in names:
+        path = os.path.join(run, f"wallfx-cover-{n}.png")
+        if subprocess.run(["grim", "-l", "1", "-o", n, path], capture_output=True).returncode == 0:
+            out[n] = path
+    return out if len(out) == len(names) else None
+
+
 def _apply(img, outputs, extra):
+    started = time.monotonic()
     img = os.path.realpath(img)
-    # A video or Wallpaper Engine scene is covering awww: what awww shows is not
-    # what is on screen, so there is nothing to transition from.
-    if not os.path.isfile(img) or not img.lower().endswith(IMAGE_EXTS) \
-            or _running("mpvpaper", "linux-wallpaper", "skwd-paper") or not _running("awww-daemon"):
-        _state("skip")
-        # The daemon leaves scenes / Workshop videos on top of an awww apply.
-        subprocess.run([os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
-                                     "scripts", "clear-covers"), "static", *outputs])
-        return 0 if daemon_apply(img, outputs, extra) else 1
-    olds = awww_current()
+    if not os.path.isfile(img) or not img.lower().endswith(IMAGE_EXTS):
+        return _plain(img, outputs, extra)
+    olds = None
+    if _running("mpvpaper", "linux-wallpaper", "skwd-paper") or not _running("awww-daemon"):
+        # A video or Wallpaper Engine scene covers awww, so what awww holds is not what is
+        # on screen. Start the transition from a screenshot of it instead (windows are away
+        # while the picker waits for the transition); the scene is stopped while covered.
+        if _windows_showing(outputs) or not _ensure_awww():
+            return _plain(img, outputs, extra)
+        olds = _shoot_covers(outputs, started)
+        if not olds:
+            return _plain(img, outputs, extra)
+    else:
+        olds = awww_current()
     kind, field, line = choose(img)
     ember, ink = colors(img)
     r = subprocess.run(["qs", "-p", FX_SHELL, "ipc", "call", "wallfx", "play",
@@ -634,9 +698,19 @@ def _apply(img, outputs, extra):
                        capture_output=True, text=True)
     if r.returncode != 0 or "ok" not in r.stdout:
         # The fx instance is not running: apply it the plain way.
-        _state("skip")
-        return 0 if daemon_apply(img, outputs, extra) else 1
+        return _plain(img, outputs, extra)
     return 0
+
+
+def _clear_covers(outputs):
+    subprocess.run([os.path.join(os.path.dirname(HERE), "scripts", "clear-covers"), "static", *outputs])
+
+
+def _plain(img, outputs, extra):
+    _state("skip")
+    # The daemon leaves scenes / Workshop videos on top of an awww apply.
+    _clear_covers(outputs)
+    return 0 if daemon_apply(img, outputs, extra) else 1
 
 
 def main(argv):
@@ -669,6 +743,9 @@ def main(argv):
                 os._exit(0)
         return code
     if cmd == "daemon-apply":
+        # the fx instance calls this while it still covers the screen: a scene / video the
+        # transition started from goes now, out of sight
+        _clear_covers(rest[1:])
         return 0 if daemon_apply(rest[0], rest[1:], extra) else 1
     if cmd == "choose":
         print(*choose(rest[0], wait="--no-wait" not in rest))

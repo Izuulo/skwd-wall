@@ -258,7 +258,7 @@ Scope {
     Rectangle {
       anchors.fill: parent
       color: "black"
-      opacity: scene.flipScrim
+      opacity: scene.flipScrim * scene.opacity   // fades with the picker (wallfx may screenshot right after)
     }
     MouseArea {
       anchors.fill: parent
