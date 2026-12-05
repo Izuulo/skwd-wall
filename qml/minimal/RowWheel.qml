@@ -14,8 +14,12 @@ Item {
   function _feed(ev, horizontal) {
     const px = horizontal ? ev.pixelDelta.x : ev.pixelDelta.y
     const ang = horizontal ? ev.angleDelta.x : ev.angleDelta.y
+    // Wayland gives mouse wheels a small pixelDelta too (~15 px a notch): only a touchpad's
+    // pixels count as travel, everything else goes by notches (120 = one card)
+    const touch = ev.device && ev.device.type === PointerDevice.TouchPad && px !== 0
+    console.debug("RowWheel", horizontal ? "h" : "v", "angle", ang, "px", px, "touch", touch)
     // wheel down / swipe right-to-left moves forward
-    _acc += px !== 0 ? -px / pixelsPerStep : -ang / 120
+    _acc += touch ? -px / pixelsPerStep : -ang / 120
     const n = _acc > 0 ? Math.floor(_acc) : Math.ceil(_acc)
     if (n !== 0) { _acc -= n; step(n) }
   }
