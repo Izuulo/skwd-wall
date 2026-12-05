@@ -231,7 +231,7 @@ FocusScope {
   MouseArea {
     anchors.fill: parent
     acceptedButtons: Qt.LeftButton | Qt.RightButton
-    onClicked: if (!scene.closeTop()) scene.closeRequested()
+    onClicked: { scene.forceActiveFocus(); if (!scene.closeTop()) scene.closeRequested() }
   }
 
   IconRail {
@@ -355,6 +355,23 @@ FocusScope {
     border.width: 1
     border.color: scene.colors ? scene.colors.alpha(scene.colors.outline, 0.18) : "#33ffffff"
     opacity: viewLoader.opacity
+  }
+
+  // Clicks on the card, between thumbnails, around the search bar or just past
+  // the card's edge are "inside": they only dismiss the right-click menu and
+  // take keyboard focus back, never close the picker. Padded so a near miss
+  // still counts.
+  MouseArea {
+    z: 1
+    readonly property real pad: 40
+    x: Math.min(viewLoader.x, filterBar.x) - pad
+    y: viewLoader.y - pad
+    width: Math.max(viewLoader.width, filterBar.width) + pad * 2
+    height: viewLoader.height + 14 + filterBar.height + 40 + pad * 2
+    enabled: !scene.modal
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: { if (menu.open) menu.close(); scene.forceActiveFocus() }
+    onWheel: function(w) { w.accepted = false }
   }
 
   Loader {

@@ -42,7 +42,11 @@ Rectangle {
     onTextEdited: f.edited(text)
     onAccepted: { if (text !== f.text) f.committed(text); focus = false }
     onActiveFocusChanged: if (!activeFocus && text !== f.text) f.committed(text)
-    Keys.onEscapePressed: function(e) { text = f.text; focus = false; e.accepted = true }
+    // Esc undoes an edit; with nothing to undo it falls through and closes the panel/sheet
+    Keys.onEscapePressed: function(e) {
+      if (text !== f.text) { text = f.text; e.accepted = true }
+      else { focus = false; e.accepted = false }
+    }
 
     Text {
       anchors.fill: parent

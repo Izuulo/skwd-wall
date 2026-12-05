@@ -71,10 +71,11 @@ Flickable {
         selectionColor: fp.colors ? fp.colors.alpha(fp.colors.primary, 0.4) : "#555"
         text: fp.service ? fp.service.nameQuery : ""
         onTextEdited: if (fp.service) fp.service.nameQuery = text
+        // Esc clears the search; on an empty field it falls through to the
+        // scene, which closes this panel
         Keys.onEscapePressed: function(e) {
-          if (text !== "") { text = ""; if (fp.service) fp.service.nameQuery = "" }
-          else fp.escapePressed()
-          e.accepted = true
+          if (text !== "") { text = ""; if (fp.service) fp.service.nameQuery = ""; e.accepted = true }
+          else { fp.escapePressed(); e.accepted = false }
         }
         Keys.onReturnPressed: function(e) { fp.escapePressed(); e.accepted = true }
         Text {

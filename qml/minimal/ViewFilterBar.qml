@@ -80,10 +80,11 @@ Item {
         selectByMouse: true
         text: fb.service ? fb.service.nameQuery : ""
         onTextEdited: if (fb.service) fb.service.nameQuery = text
+        // Esc clears the search; on an empty field it falls through to the
+        // scene, which closes the open panel or the picker
         Keys.onEscapePressed: function(e) {
-          if (text !== "") { text = ""; if (fb.service) fb.service.nameQuery = "" }
-          else fb.searchDone()
-          e.accepted = true
+          if (text !== "") { text = ""; if (fb.service) fb.service.nameQuery = ""; e.accepted = true }
+          else { fb.searchDone(); e.accepted = false }
         }
         Keys.onReturnPressed: function(e) { fb.searchDone(); e.accepted = true }
         Keys.onEnterPressed: function(e) { fb.searchDone(); e.accepted = true }

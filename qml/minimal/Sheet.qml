@@ -24,7 +24,14 @@ Item {
       anchors.fill: parent
       acceptedButtons: Qt.AllButtons
       hoverEnabled: true          // swallow hover too, so nothing behind the sheet reacts
-      onClicked: sheet.closeRequested()
+      // only a click well clear of the card closes it, so a near miss doesn't
+      onClicked: function(m) {
+        var pad = 24 + 40
+        var r = loader.mapToItem(sheet, 0, 0)
+        if (loader.item && m.x > r.x - pad && m.x < r.x + loader.width + pad
+            && m.y > r.y - pad && m.y < r.y + loader.height + pad) return
+        sheet.closeRequested()
+      }
       onWheel: function(w) { w.accepted = true }
     }
   }
