@@ -187,7 +187,7 @@ Item {
   // ── outside the card ──
   visible: open
   // how dark the scrim is; the selector dims the bar strip (outside our window) to match.
-  // Above 0.3 Hyprland also blurs what is behind (layer rule ignore_alpha 0.3).
+  // No compositor blur: Hyprland can only switch it on/off, which popped mid-flip.
   readonly property real scrim: (inPlace ? 0.38 : 0.5) * t
   Rectangle {
     anchors.fill: parent
