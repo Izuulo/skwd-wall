@@ -79,8 +79,11 @@ Item {
       // skwd_ws_base is the user's real workspaces animation and lives in Hyprland's Lua state,
       // shared by every picker instance. It is only (re)taken from a reading that differs from
       // the borrowed one: a picker opened while a previous switch is still borrowing reads the
-      // borrowed animation, and must never save that as the original.
-      var setBase = (orig && orig !== borrowed) ? 'skwd_ws_base = ' + orig + ' ' : ''
+      // borrowed animation, and must never save that as the original. Compare the curve only:
+      // during the restore window workspaces holds the borrowed curve with the user's style
+      // (`mid` below), which differs from `borrowed` by style alone and must not count either.
+      var setBase = (orig && (ws.bezier || "") !== (sp.bezier || ""))
+        ? 'skwd_ws_base = ' + orig + ' ' : ''
       // The slide direction (style) is fixed when a switch starts, while the curve is read every
       // frame. So the user's own style comes back ~50ms later (the next switch they make slides
       // their way, however quickly it follows), and the borrowed curve stays until our slide
