@@ -49,6 +49,10 @@ QtObject {
   // tags live in <weDir>/<id>/project.json. weId -> "title tag tag", loaded by
   // _weTitleScan so the search can find them.
   property var weSearchText: ({})
+  // fork: Workshop "web" wallpapers (HTML) can't be rendered on Linux; applying one left
+  // no wallpaper at all (the daemon stops the old renderer, then starts nothing). weId ->
+  // true, from the same project.json scan; these are left out of the list.
+  property var weWebIds: ({})
   property bool _favouritesLoaded: false
 
   function _loadFromDaemon() {
@@ -137,18 +141,25 @@ QtObject {
   property var _weTitleScan: Process {
     command: ["python3", "-c",
       "import json,os,sys\n" +
-      "d=sys.argv[1];out={}\n" +
+      "d=sys.argv[1];out={};web=[]\n" +
       "for n in os.listdir(d):\n" +
       " try:\n" +
       "  j=json.load(open(os.path.join(d,n,'project.json'),encoding='utf-8-sig'))\n" +
       "  out[n]=' '.join([str(j.get('title') or '')]+[str(t) for t in (j.get('tags') or [])])\n" +
+      "  if str(j.get('type') or '').lower()=='web': web.append(n)\n" +
       " except Exception: pass\n" +
-      "print(json.dumps(out))",
+      "print(json.dumps({'text':out,'web':web}))",
       service.weDir]
     stdout: StdioCollector {
       onStreamFinished: {
-        try { service.weSearchText = JSON.parse(text) } catch (e) { return }
-        if (service.nameQuery !== "") service.updateFilteredModel(true)
+        var res
+        try { res = JSON.parse(text) } catch (e) { return }
+        service.weSearchText = res.text || {}
+        var web = {}
+        for (var i = 0; i < (res.web || []).length; i++) web[res.web[i]] = true
+        var hadWeb = Object.keys(service.weWebIds).length > 0
+        service.weWebIds = web
+        if (service.nameQuery !== "" || hadWeb || (res.web || []).length > 0) service.updateFilteredModel(true)
       }
     }
   }
@@ -523,6 +534,7 @@ QtObject {
       var hue = useOllama ? ollamaColor.hue : item.hue
       var saturation = useOllama ? (ollamaColor.saturation || 0) : (item.saturation || 0)
       var effectiveType = (item.type === "we" && item.videoFile) ? "video" : item.type
+      if (item.weId && weWebIds[item.weId]) continue
       // A search looks through every folder, not just the open one.
       if (queryWords.length === 0 && selectedFolder !== "*" && _folderOf(item) !== selectedFolder) continue
       if (selectedTypeFilter !== "" && effectiveType !== selectedTypeFilter) continue
