@@ -97,7 +97,7 @@ ShellRoot {
         }
         Timer {
           id: grabTimer
-          interval: 1500
+          interval: parseInt(Quickshell.env("SKWD_PREVIEW_SHOT_DELAY") || "1500")
           onTriggered: scene.grabToImage(function(r) {
             var ok = r.saveToFile(root.outFile)
             console.log("PREVIEW " + (ok ? "saved " : "FAILED ") + root.outFile + " items=" + svc.filteredModel.count)

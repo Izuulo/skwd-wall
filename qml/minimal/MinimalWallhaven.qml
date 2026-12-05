@@ -413,8 +413,7 @@ Item {
       width: grid.cellWidth
       height: grid.cellHeight
 
-      opacity: img.status === Image.Ready ? 1 : 0.0001
-      Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+      readonly property real fade: img.status === Image.Ready ? 1 : 0
 
       Item {
         id: card
@@ -428,22 +427,38 @@ Item {
           anchors.fill: parent
           radius: wh.colors ? wh.colors.radiusThumb : 12
           color: wh.colors ? wh.colors.alpha(wh.colors.surfaceContainerHigh, 0.9) : "#2a2a2b"
+          // soft pulse while the thumbnail is on its way
+          SequentialAnimation on opacity {
+            running: img.status === Image.Loading || img._blank
+            loops: Animation.Infinite
+            alwaysRunToEnd: true
+            NumberAnimation { to: 0.55; duration: 700; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
+          }
         }
         Image {
           id: img
           anchors.fill: parent
-          source: cell.wp ? cell.wp.thumbLarge : ""
+          property bool _blank: false
+          property int _tries: 0
+          source: cell.wp && !_blank ? cell.wp.thumbLarge : ""
           fillMode: Image.PreserveAspectCrop
           asynchronous: true
           sourceSize.width: 480
           visible: !wh._fx
           layer.enabled: wh._fx
+          opacity: cell.fade
+          Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+          // a dropped connection shouldn't leave a blank card forever
+          onStatusChanged: if (status === Image.Error && _tries < 2) { _tries++; _blank = true; retryImg.start() }
+          Timer { id: retryImg; interval: 1200; onTriggered: img._blank = false }
         }
         Rectangle { id: mask; anchors.fill: parent; radius: frame.radius; visible: false; layer.enabled: true }
         MultiEffect {
           visible: wh._fx
           anchors.fill: parent
           source: img
+          opacity: img.opacity
           maskEnabled: true
           maskSource: mask
         }

@@ -368,8 +368,6 @@ Item {
       width: grid.cellWidth
       height: grid.cellHeight
 
-      opacity: img.status === Image.Ready || img.status === Image.Error ? 1 : 0.0001
-      Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
       Item {
         id: card
@@ -386,14 +384,29 @@ Item {
           Rectangle {
             anchors.fill: parent
             color: sw.colors ? sw.colors.alpha(sw.colors.surfaceContainerHigh, 0.9) : "#2a2a2b"
+            // soft pulse while the thumbnail is on its way
+            SequentialAnimation on opacity {
+              running: img.status === Image.Loading || img._blank
+              loops: Animation.Infinite
+              alwaysRunToEnd: true
+              NumberAnimation { to: 0.55; duration: 700; easing.type: Easing.InOutSine }
+              NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
+            }
           }
           Image {
             id: img
             anchors.fill: parent
-            source: cell.wp ? cell.wp.previewUrl : ""
+            property bool _blank: false
+            property int _tries: 0
+            source: cell.wp && !_blank ? cell.wp.previewUrl : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             sourceSize.width: 480
+            opacity: status === Image.Ready ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            // a dropped connection shouldn't leave a blank card forever
+            onStatusChanged: if (status === Image.Error && _tries < 2) { _tries++; _blank = true; retryImg.start() }
+            Timer { id: retryImg; interval: 1200; onTriggered: img._blank = false }
           }
           // title on a soft gradient
           Rectangle {

@@ -51,5 +51,5 @@ for i, l in enumerate(lines):
   if [ -n "$ERRS" ]; then echo "SHELL LOAD FAIL"; echo "$ERRS"; exit 1; fi
   echo "SHELL LOAD OK"; exit 0
 fi
-QT_QPA_PLATFORM=offscreen timeout 40 qs -p "$DIR/../../preview-minimal.qml" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | { [ -n "$SKWD_PREVIEW_LOG" ] && cat || grep -aE "PREVIEW|ERROR|Error|TypeError|ReferenceError|WARN.*qml" | head -40; }
+QT_QPA_PLATFORM=offscreen timeout $(( 40 + ${SKWD_PREVIEW_SHOT_DELAY:-0} / 1000 )) qs -p "$DIR/../../preview-minimal.qml" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | { [ -n "$SKWD_PREVIEW_LOG" ] && cat || grep -aE "PREVIEW|ERROR|Error|TypeError|ReferenceError|WARN.*qml" | head -40; }
 echo "$OUT"
