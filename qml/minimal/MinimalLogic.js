@@ -103,7 +103,11 @@ function gridNav(index, key, columns, count) {
   case "left": n = index - 1; break
   case "right": n = index + 1; break
   case "up": n = index - cols >= 0 ? index - cols : index; break
-  case "down": n = index + cols; break
+  case "down":
+    // a partial last row below → its last card; already on the last row → stay
+    n = index + cols < count ? index + cols
+      : (Math.floor(index / cols) < Math.floor((count - 1) / cols) ? count - 1 : index)
+    break
   case "home": n = 0; break
   case "end": n = count - 1; break
   case "pageup": n = index - cols * PAGE_ROWS; break

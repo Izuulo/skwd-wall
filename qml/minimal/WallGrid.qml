@@ -25,18 +25,35 @@ Item {
   signal activated(var item, bool pickMonitors)
   signal contextRequested(var item, real x, real y)
 
+  // Keyboard moved the selection: scroll just enough that its row sits clear of the
+  // faded edges. Works from the running animation's target so held keys don't stutter.
+  // While true, hover only re-selects after the mouse really moves (the grid scrolling
+  // under a still cursor must not steal the selection).
+  property bool keyboardNav: false
+  property real _mx: -1
+  property real _my: -1
   function ensureVisible(idx) {
     if (idx < 0) return
+    keyboardNav = true
     var row = Math.floor(idx / columns)
-    var top = row * grid.cellHeight
+    var top = grid.originY + row * grid.cellHeight
     var bottom = top + grid.cellHeight
-    var viewTop = grid.contentY + fade
-    var viewBottom = grid.contentY + grid.height - fade
-    var target = grid.contentY
-    if (top < viewTop) target = top - fade
-    else if (bottom > viewBottom) target = bottom - grid.height + fade
-    target = Math.max(grid.originY, Math.min(target, grid.originY + Math.max(0, grid.contentHeight - grid.height)))
-    if (target !== grid.contentY) { scrollAnim.to = target; scrollAnim.restart() }
+    var pad = fade * 0.8
+    var cur = scrollAnim.running ? scrollAnim.to : grid.contentY
+    var target = cur
+    if (top - pad < cur) target = top - pad
+    else if (bottom + pad > cur + grid.height) target = bottom + pad - grid.height
+    target = Math.max(grid._minY, Math.min(grid._maxY, target))
+    wheelAnim.stop()
+    if (target !== cur) { scrollAnim.to = target; scrollAnim.restart() }
+  }
+  function _hoverSelect(area, mx, my, idx) {
+    var p = area.mapToItem(wg, mx, my)
+    var moved = Math.abs(p.x - _mx) + Math.abs(p.y - _my) > 3
+    _mx = p.x; _my = p.y
+    if (keyboardNav && !moved) return
+    keyboardNav = false
+    if (grid.currentIndex !== idx && !grid.moving) grid.currentIndex = idx
   }
 
   function positionAt(idx) {
@@ -222,14 +239,16 @@ Item {
         }
 
         MouseArea {
+          id: cellMouse
           anchors.fill: parent
           anchors.margins: 7
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           acceptedButtons: Qt.LeftButton | Qt.RightButton
-          onContainsMouseChanged: if (containsMouse && !grid.moving) grid.currentIndex = cell.index
-          onPositionChanged: if (grid.currentIndex !== cell.index && !grid.moving) grid.currentIndex = cell.index
+          onContainsMouseChanged: if (containsMouse) wg._hoverSelect(cellMouse, cellMouse.mouseX, cellMouse.mouseY, cell.index)
+          onPositionChanged: function(mouse) { wg._hoverSelect(cellMouse, mouse.x, mouse.y, cell.index) }
           onClicked: function(mouse) {
+            wg.keyboardNav = false
             grid.currentIndex = cell.index
             var it = wg.model.get(cell.index)
             if (mouse.button === Qt.RightButton) {

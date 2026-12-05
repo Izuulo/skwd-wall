@@ -520,6 +520,8 @@ ShellRoot {
     check("minimal", L.gridNav(0, "left", 5, 12) === 0, "left clamps at 0")
     check("minimal", L.gridNav(2, "down", 5, 12) === 7, "down one row")
     check("minimal", L.gridNav(9, "down", 5, 12) === 11, "down past end -> last")
+    check("minimal", L.gridNav(10, "down", 5, 12) === 10, "down on last row stays")
+    check("minimal", L.gridNav(7, "down", 5, 12) === 11, "down into partial last row -> last")
     check("minimal", L.gridNav(7, "up", 5, 12) === 2, "up one row")
     check("minimal", L.gridNav(3, "up", 5, 12) === 3, "up on first row stays")
     check("minimal", L.gridNav(4, "home", 5, 12) === 0 && L.gridNav(4, "end", 5, 12) === 11, "home/end")
