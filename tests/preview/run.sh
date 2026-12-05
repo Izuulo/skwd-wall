@@ -4,6 +4,7 @@
 # state: "" | filter | audio | settings | wallhaven | steam | effects | advanced | menu
 #   tests/preview/run.sh shell   -> load the real shell.qml offscreen with selectorUi=minimal and
 #                                  fail on any QML load error (catches missing qmldir entries etc.)
+#   SKWD_PREVIEW_VIEW=grid|coverflow|filmstrip|slices|hex picks the layout, SKWD_PREVIEW_AUTOHIDE=1 hides the rail.
 # Uses a throwaway copy of the config (API keys blanked) so nothing real is written.
 DIR="$(cd "$(dirname "$0")" && pwd)"
 STATE="${1:-}"
@@ -23,6 +24,11 @@ def blank(o):
                 blank(o[k])
 blank(d)
 d["selectorUi"] = "minimal"
+import os
+mu = d.setdefault("minimalUi", {})
+# SKWD_PREVIEW_VIEW=hex, SKWD_PREVIEW_AUTOHIDE=1: preview a layout / the auto-hiding rail
+if os.environ.get("SKWD_PREVIEW_VIEW"): mu["view"] = os.environ["SKWD_PREVIEW_VIEW"]
+if os.environ.get("SKWD_PREVIEW_AUTOHIDE"): mu.setdefault("rail", {})["autoHide"] = os.environ["SKWD_PREVIEW_AUTOHIDE"] == "1"
 json.dump(d, open(sys.argv[2], "w"), indent=2)
 PY
 touch "$TMPCFG/.bootstrapped"

@@ -2,36 +2,31 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import "../services"
+import "MinimalLogic.js" as L
 
-// Scrollable wallpaper grid whose top and bottom edges fade out.
-// Selection follows hover and the keyboard; the scene owns apply/close.
-Item {
+// Scrollable wallpaper grid whose top and bottom edges fade out (minimalUi.view "grid").
+// Selection follows hover and the keyboard; the scene owns apply/close. See WallView.
+WallView {
   id: wg
 
-  property var colors
-  property var model
-  property var service              // for favourite lookups
-  property int columns: 5
-  property string currentPath: ""   // applied wallpaper (gets a ring)
-  property string currentWeId: ""
+  readonly property int columns: cfg ? cfg.grid.columns : 5
+  readonly property int thumbHeight: cfg ? cfg.grid.thumbHeight : 180
   property real fade: 72            // px of fade at top and bottom
-  property alias currentIndex: grid.currentIndex
-  readonly property var currentItem: (grid.currentIndex >= 0 && model && grid.currentIndex < model.count)
-    ? model.get(grid.currentIndex) : null
-  readonly property int count: grid.count
-  // shader masks need a GPU scene graph; the software renderer (offscreen preview) gets plain images
-  readonly property bool fx: GraphicsInfo.api !== GraphicsInfo.Software
+  readonly property real _cell: Math.round(thumbHeight * 16 / 9) + 14
+  implicitWidth: Math.min(availWidth, columns * _cell)
+  // about four and a half rows, so the desktop stays visible around the card
+  implicitHeight: Math.min(availHeight, Math.round(4.4 * (thumbHeight + 14)))
+  navHint: ""
+  busy: grid.moving
 
-  signal activated(var item, bool pickMonitors)
-  signal contextRequested(var item, real x, real y)
+  function navigate(key) {
+    var n = L.gridNav(currentIndex, key, columns, count)
+    if (n >= 0) { currentIndex = n; ensureVisible(n) }
+    return true
+  }
 
-  // Keyboard moved the selection: scroll just enough that its row sits clear of the
-  // faded edges. Works from the running animation's target so held keys don't stutter.
-  // While true, hover only re-selects after the mouse really moves (the grid scrolling
-  // under a still cursor must not steal the selection).
-  property bool keyboardNav: false
-  property real _mx: -1
-  property real _my: -1
+  // Scroll just enough that the selected row sits clear of the faded edges.
+  // Works from the running animation's target so held keys don't stutter.
   function ensureVisible(idx) {
     if (idx < 0) return
     keyboardNav = true
@@ -46,14 +41,6 @@ Item {
     target = Math.max(grid._minY, Math.min(grid._maxY, target))
     wheelAnim.stop()
     if (target !== cur) { scrollAnim.to = target; scrollAnim.restart() }
-  }
-  function _hoverSelect(area, mx, my, idx) {
-    var p = area.mapToItem(wg, mx, my)
-    var moved = Math.abs(p.x - _mx) + Math.abs(p.y - _my) > 3
-    _mx = p.x; _my = p.y
-    if (keyboardNav && !moved) return
-    keyboardNav = false
-    if (grid.currentIndex !== idx && !grid.moving) grid.currentIndex = idx
   }
 
   function positionAt(idx) {
@@ -84,7 +71,6 @@ Item {
       boundsBehavior: Flickable.StopAtBounds
       flickDeceleration: 3000
       maximumFlickVelocity: 12000
-      currentIndex: -1
       keyNavigationEnabled: false
       highlightFollowsCurrentItem: false
       clip: false
@@ -126,11 +112,8 @@ Item {
         width: grid.cellWidth
         height: grid.cellHeight
 
-        readonly property bool selected: grid.currentIndex === index
-        readonly property bool isCurrent: (model.weId && model.weId === wg.currentWeId)
-          || (!!model.path && model.path === wg.currentPath)
-        readonly property string kind: (model.type === "we") ? "WE"
-          : (model.type === "video" || model.videoFile) ? "VID" : ""
+        readonly property bool selected: wg.currentIndex === index
+        readonly property bool isCurrent: wg.isApplied(model)
 
         Item {
           id: card
@@ -189,52 +172,12 @@ Item {
             Behavior on border.width { NumberAnimation { duration: 140 } }
           }
 
-          // type pill
-          Rectangle {
-            visible: cell.kind !== ""
-            anchors.left: parent.left; anchors.bottom: parent.bottom
-            anchors.margins: 8
-            width: kindText.implicitWidth + 12; height: 18; radius: 9
-            color: wg.colors ? wg.colors.alpha(wg.colors.surface, 0.75) : "#c0131315"
-            Text {
-              id: kindText
-              anchors.centerIn: parent
-              text: cell.kind
-              font.family: wg.colors ? wg.colors.font : "monospace"
-              font.pixelSize: 9
-              font.weight: Font.Bold
-              color: wg.colors ? wg.colors.primary : "#9499b2"
-            }
-          }
-
-          // favourite heart
-          Text {
-            visible: !!wg.service && !!wg.service.favouritesDb
-              && wg.service.isFavourite(cell.model.name, cell.model.weId)
-            anchors.right: parent.right; anchors.top: parent.top
-            anchors.margins: 8
-            text: "\u{f02d1}"
-            font.family: wg.colors ? wg.colors.iconFont : "Symbols Nerd Font"
-            font.pixelSize: 14
-            color: wg.colors ? wg.colors.primary : "#9499b2"
-            style: Text.Raised
-            styleColor: "#80000000"
-          }
-
-          // applied marker
-          Rectangle {
-            visible: cell.isCurrent
-            anchors.right: parent.right; anchors.bottom: parent.bottom
-            anchors.margins: 8
-            width: 18; height: 18; radius: 9
-            color: wg.colors ? wg.colors.tertiary : "#ab9872"
-            Text {
-              anchors.centerIn: parent
-              text: "\u{f012c}"
-              font.family: wg.colors ? wg.colors.iconFont : "Symbols Nerd Font"
-              font.pixelSize: 11
-              color: wg.colors ? wg.colors.surface : "#131315"
-            }
+          ThumbBadges {
+            anchors.fill: parent
+            colors: wg.colors
+            kind: wg.kindOf(cell.model)
+            favourite: wg.isFavourite(cell.model)
+            applied: cell.isCurrent
           }
         }
 
@@ -245,19 +188,9 @@ Item {
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
           acceptedButtons: Qt.LeftButton | Qt.RightButton
-          onContainsMouseChanged: if (containsMouse) wg._hoverSelect(cellMouse, cellMouse.mouseX, cellMouse.mouseY, cell.index)
-          onPositionChanged: function(mouse) { wg._hoverSelect(cellMouse, mouse.x, mouse.y, cell.index) }
-          onClicked: function(mouse) {
-            wg.keyboardNav = false
-            grid.currentIndex = cell.index
-            var it = wg.model.get(cell.index)
-            if (mouse.button === Qt.RightButton) {
-              var p = mapToItem(wg, mouse.x, mouse.y)
-              wg.contextRequested(it, p.x, p.y)
-            } else {
-              wg.activated(it, !!(mouse.modifiers & Qt.ControlModifier))
-            }
-          }
+          onContainsMouseChanged: if (containsMouse) wg.hoverSelect(cellMouse, cellMouse.mouseX, cellMouse.mouseY, cell.index)
+          onPositionChanged: function(mouse) { wg.hoverSelect(cellMouse, mouse.x, mouse.y, cell.index) }
+          onClicked: function(mouse) { wg.click(cellMouse, mouse, cell.index) }
         }
       }
     }
@@ -278,15 +211,5 @@ Item {
         GradientStop { position: 1.0; color: "transparent" }
       }
     }
-  }
-
-  // Empty state
-  Text {
-    anchors.centerIn: parent
-    visible: grid.count === 0
-    text: "No wallpapers match"
-    font.family: wg.colors ? wg.colors.font : "monospace"
-    font.pixelSize: 14
-    color: wg.colors ? wg.colors.alpha(wg.colors.surfaceText, 0.6) : "#999"
   }
 }

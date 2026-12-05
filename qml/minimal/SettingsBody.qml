@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import ".."
+import "MinimalLogic.js" as L
 
 // Body of the minimal "Settings" side panel. Writes minimalUi.* keys via Config.saveKey.
 Flickable {
@@ -31,6 +32,22 @@ Flickable {
     width: sb.width
     spacing: 10
 
+    SectionLabel { colors: sb.colors; text: "View" }
+    Flow {
+      width: parent.width; spacing: 6
+      Repeater {
+        model: L.VIEWS
+        Chip {
+          required property string modelData
+          colors: sb.colors
+          text: L.VIEW_LABELS[modelData]
+          checked: (sb.cfg ? sb.cfg.view : "grid") === modelData
+          onClicked: sb._set("view", modelData)
+        }
+      }
+    }
+
+    Item { width: 1; height: 2 }
     SectionLabel { colors: sb.colors; text: "Rail buttons" }
     Flow {
       width: parent.width; spacing: 6
@@ -53,6 +70,12 @@ Flickable {
       width: parent.width; spacing: 6
       Chip { colors: sb.colors; text: "Left"; checked: !sb.cfg || sb.cfg.rail.side !== "right"; onClicked: sb._set("rail.side", "left") }
       Chip { colors: sb.colors; text: "Right"; checked: !!sb.cfg && sb.cfg.rail.side === "right"; onClicked: sb._set("rail.side", "right") }
+      Chip {
+        colors: sb.colors
+        text: "Auto-hide"
+        checked: !!sb.cfg && sb.cfg.rail.autoHide
+        onClicked: sb._set("rail.autoHide", !checked)
+      }
     }
 
     Item { width: 1; height: 2 }
@@ -73,9 +96,11 @@ Flickable {
       }
     }
 
-    Item { width: 1; height: 2 }
-    SectionLabel { colors: sb.colors; text: "Grid columns" }
+    Item { width: 1; height: 2; visible: gridCols.visible }
+    SectionLabel { colors: sb.colors; text: "Grid columns"; visible: gridCols.visible }
     Row {
+      id: gridCols
+      visible: !sb.cfg || sb.cfg.view === "grid"
       spacing: 6
       Chip {
         colors: sb.colors; icon: "\u{f0374}"

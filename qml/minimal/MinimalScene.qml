@@ -7,7 +7,8 @@ import "../wallpaper"
 import "MinimalLogic.js" as L
 
 // The whole minimal picker for one screen: backdrop, icon rail, slide-out panels,
-// the fading grid, sheets for the big tools and the right-click menu.
+// the wallpaper view (grid / coverflow / filmstrip / slices / hex), sheets for the big
+// tools and the right-click menu.
 // MinimalSelector owns the window and services; this item owns the interaction.
 FocusScope {
   id: scene
@@ -133,8 +134,8 @@ FocusScope {
       var it = model.get(i)
       if ((currentWeId && it.weId === currentWeId) || (it.path && it.path === currentPath)) { idx = i; break }
     }
-    grid.currentIndex = idx
-    grid.positionAt(idx)
+    _keepIndex = idx
+    if (view) { view.currentIndex = idx; view.positionAt(idx) }
   }
   property bool _initialDone: false
   Component.onCompleted: if (model && model.count > 0) { _initialDone = true; selectInitial() }
@@ -149,12 +150,13 @@ FocusScope {
         for (var i = 0; i < scene.model.count; i++) {
           var it = scene.model.get(i)
           if ((keep.weId && it.weId === keep.weId) || (!keep.weId && it.path && it.path === keep.path)) {
-            if (grid.currentIndex !== i) grid.currentIndex = i
+            if (scene.view && scene.view.currentIndex !== i) scene.view.currentIndex = i
             return
           }
         }
       }
-      if (grid.currentIndex >= scene.model.count || grid.currentIndex < 0) grid.currentIndex = scene.model.count > 0 ? 0 : -1
+      if (scene.view && (scene.view.currentIndex >= scene.model.count || scene.view.currentIndex < 0))
+        scene.view.currentIndex = scene.model.count > 0 ? 0 : -1
     }
     function onWallpaperApplyFailed(message) { scene.toast("Couldn't apply: " + message) }
   }
@@ -163,7 +165,7 @@ FocusScope {
   Timer {
     id: previewTimer
     interval: 140
-    onTriggered: scene.previewItem = scene.plain(grid.currentItem)
+    onTriggered: scene.previewItem = scene.plain(scene.view ? scene.view.currentItem : null)
   }
   Timer { id: toastTimer; interval: 2600; onTriggered: scene.toastText = "" }
 
@@ -192,13 +194,12 @@ FocusScope {
       return
     }
     if (k !== "") {
-      var n = L.gridNav(grid.currentIndex, k, grid.columns, grid.count)
-      if (n >= 0) { grid.currentIndex = n; grid.ensureVisible(n) }
+      if (view) view.navigate(k)
       e.accepted = true
       return
     }
     if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
-      applyItem(plain(grid.currentItem), !!ctrl)
+      if (view) applyItem(plain(view.currentItem), !!ctrl)
       e.accepted = true
     } else if (e.key === Qt.Key_Escape) {
       if (!closeTop()) closeRequested()
@@ -239,7 +240,12 @@ FocusScope {
     enabled: !scene.modal
     colors: scene.colors
     railCfg: scene.cfg.rail
-    x: scene.railRight ? scene.width - width - 24 : 24
+    // auto-hide: parked just past the screen edge until revealed
+    x: scene.railShown ? (scene.railRight ? scene.width - width - 24 : 24)
+      : (scene.railRight ? scene.width + 8 : -width - 8)
+    Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+    opacity: scene.railShown ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: 180 } }
     anchors.verticalCenter: parent.verticalCenter
     activeId: scene.panel !== "" ? scene.panel : scene.sheet
     onIds: DaemonClient.randomRunning ? ["random"] : []
@@ -248,6 +254,29 @@ FocusScope {
       audio: Config.wallpaperMute ? "\u{f075f}" : "\u{f057e}"
     })
     onTriggered: function(id, kind) { scene.trigger(id) }
+    HoverHandler { id: railHover }
+  }
+
+  // ── auto-hiding rail (minimalUi.rail.autoHide) ──
+  // Shown while the cursor is on the screen edge or the rail, or a panel/sheet is open
+  // (also when opened from the keyboard, e.g. / for search); hides 400 ms after leaving.
+  readonly property bool railAutoHide: !!cfg.rail.autoHide
+  property bool _railPeek: false
+  readonly property bool _railHeld: edgeHover.hovered || railHover.hovered || panel !== "" || sheet !== ""
+  readonly property bool railShown: !railAutoHide || _railPeek || _railHeld
+  on_RailHeldChanged: {
+    if (_railHeld) { railHideTimer.stop(); _railPeek = true }
+    else railHideTimer.restart()
+  }
+  Timer { id: railHideTimer; interval: 400; onTriggered: scene._railPeek = false }
+  Item {
+    id: edgeStrip
+    z: 6
+    visible: scene.railAutoHide
+    width: 6
+    height: parent.height
+    x: scene.railRight ? parent.width - width : 0
+    HoverHandler { id: edgeHover }
   }
 
   // side panels share one slot; x mirrors for a right-hand rail
@@ -297,63 +326,80 @@ FocusScope {
     }
   }
 
-  // ── grid ──
+  // ── wallpaper view ──
   readonly property real _panelShift: panel !== "" ? 332 : 0
-  readonly property real _sideInset: 24 + rail.width + 32
+  // an auto-hidden rail only makes room while a panel is open beside it
+  readonly property real _sideInset: (railAutoHide && panel === "") ? 64 : 24 + rail.width + 32
   property real _leftInset: (railRight ? 64 : _sideInset + _panelShift)
   property real _rightInset: (railRight ? _sideInset + _panelShift : 64)
   Behavior on _leftInset { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
   Behavior on _rightInset { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+  // room the view may use (see WallView)
+  readonly property real viewAvailWidth: Math.max(200, width - _leftInset - _rightInset - 28)
+  readonly property real viewAvailHeight: Math.max(200, height - 200)
+  readonly property var view: viewLoader.item
+  readonly property bool _framed: !!view && view.framed
+  property int _keepIndex: -1
 
-  // frosted card the grid floats on, so it reads over any wallpaper
+  // frosted card the view floats on, so it reads over any wallpaper
   Rectangle {
     id: gridCard
     z: 1
-    x: grid.x - 14
-    y: grid.y - 14
-    width: grid.width + 28
-    height: grid.height + 14 + 40
+    visible: scene._framed
+    x: viewLoader.x - 14
+    y: viewLoader.y - 14
+    width: viewLoader.width + 28
+    height: viewLoader.height + 14 + 40
     radius: 18
     color: scene.colors ? scene.colors.alpha(scene.colors.surface, 0.78) : "#c8131315"
     border.width: 1
     border.color: scene.colors ? scene.colors.alpha(scene.colors.outline, 0.18) : "#33ffffff"
-    opacity: grid.opacity
+    opacity: viewLoader.opacity
   }
 
-  WallGrid {
-    id: grid
+  Loader {
+    id: viewLoader
     z: 2
     enabled: !scene.modal      // no hover-select / clicks behind a sheet or the monitor picker
-    readonly property real _avail: scene.width - scene._leftInset - scene._rightInset - 28
-    readonly property real _cell: Math.round(scene.cfg.grid.thumbHeight * 16 / 9) + 14
-    width: Math.min(_avail, scene.cfg.grid.columns * _cell)
-    x: scene._leftInset + 14 + (_avail - width) / 2
-    // about four and a half rows, centred, so the desktop stays visible around the card
-    height: Math.min(scene.height - 200, Math.round(4.4 * (scene.cfg.grid.thumbHeight + 14)))
+    source: L.viewFile(scene.cfg.view)
+    width: scene.view ? Math.min(scene.viewAvailWidth, scene.view.implicitWidth) : 0
+    height: scene.view ? Math.min(scene.viewAvailHeight, scene.view.implicitHeight) : 0
+    x: scene._leftInset + 14 + (scene.viewAvailWidth - width) / 2
     y: Math.round((scene.height - height - 26) / 2)
-    colors: scene.colors
-    model: scene.model
-    service: scene.service
-    columns: scene.cfg.grid.columns
-    currentPath: scene.currentPath
-    currentWeId: scene.currentWeId
     opacity: scene.sheet !== "" ? 0.2 : 1
     Behavior on opacity { NumberAnimation { duration: 200 } }
-    onCurrentIndexChanged: previewTimer.restart()
-    onActivated: function(it, pick) { scene.applyItem(scene.plain(it), pick) }
-    onContextRequested: function(it, px, py) {
-      var p = grid.mapToItem(scene, px, py)
+    onLoaded: {
+      const v = scene.view
+      v.host = scene
+      // switching views keeps the selection
+      if (scene._keepIndex >= 0 && scene.model && scene._keepIndex < scene.model.count) {
+        v.currentIndex = scene._keepIndex
+        v.positionAt(scene._keepIndex)
+      }
+    }
+  }
+  Connections {
+    target: scene.view
+    function onCurrentIndexChanged() {
+      if (scene.view.currentIndex >= 0) scene._keepIndex = scene.view.currentIndex
+      previewTimer.restart()
+    }
+    function onActivated(it, pick) { scene.applyItem(scene.plain(it), pick) }
+    function onContextRequested(it, px, py) {
+      var p = scene.view.mapToItem(scene, px, py)
       scene.openMenuFor(scene.plain(it), p.x, p.y)
     }
   }
 
-  // count + key hints
+  // count + key hints, under the card (or the unframed view)
   Text {
     z: 3
-    y: gridCard.y + gridCard.height - 28
-    x: grid.x + (grid.width - width) / 2
-    opacity: grid.opacity
-    text: (scene.model ? scene.model.count : 0) + " wallpapers   ·   ↵ apply   ·   ctrl ↵ pick monitors   ·   / search   ·   esc close"
+    y: scene._framed ? gridCard.y + gridCard.height - 28 : viewLoader.y + viewLoader.height + 14
+    x: viewLoader.x + (viewLoader.width - width) / 2
+    opacity: viewLoader.opacity
+    text: (scene.model ? scene.model.count : 0) + " wallpapers   ·   "
+      + (scene.view && scene.view.navHint ? scene.view.navHint + "   ·   " : "")
+      + "↵ apply   ·   ctrl ↵ pick monitors   ·   / search   ·   esc close"
     font.family: scene.colors ? scene.colors.font : "monospace"
     font.pixelSize: 11
     color: scene.colors ? scene.colors.alpha(scene.colors.surfaceText, 0.45) : "#888"
@@ -451,7 +497,7 @@ FocusScope {
   // toast
   Rectangle {
     z: 50
-    anchors.horizontalCenter: grid.horizontalCenter
+    anchors.horizontalCenter: viewLoader.horizontalCenter
     anchors.bottom: parent.bottom
     anchors.bottomMargin: 44
     width: toastLabel.implicitWidth + 32

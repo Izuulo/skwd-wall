@@ -20,6 +20,13 @@ function _keys(v, dflt) {
           .map(function(k) { return k.trim() })
 }
 
+// Picker layouts (minimalUi.view) and the QML file that draws each.
+var VIEWS = ["grid", "coverflow", "filmstrip", "slices", "hex"]
+var VIEW_LABELS = { grid: "Grid", coverflow: "Coverflow", filmstrip: "Filmstrip", slices: "Slices", hex: "Hex" }
+var _VIEW_FILES = { grid: "WallGrid.qml", coverflow: "CoverflowView.qml", filmstrip: "FilmstripView.qml",
+                    slices: "SlicesView.qml", hex: "HexView.qml" }
+function viewFile(view) { return _VIEW_FILES[view] || _VIEW_FILES.grid }
+
 function normalizeConfig(data) {
   var d = (data && typeof data === "object") ? data : {}
   var m = (d.minimalUi && typeof d.minimalUi === "object") ? d.minimalUi : {}
@@ -29,7 +36,9 @@ function normalizeConfig(data) {
     selectorUi: d.selectorUi === "minimal" ? "minimal" : "classic",
     colorsFile: (typeof m.colorsFile === "string" && m.colorsFile) ? m.colorsFile : DEFAULT_COLORS_FILE,
     rail: {
-      side: "left",
+      side: r.side === "right" ? "right" : "left",
+      // slide off the edge; hovering that screen edge brings it back
+      autoHide: _bool(r.autoHide, false),
       filter: _bool(r.filter, true),
       wallhaven: _bool(r.wallhaven, true),
       steam: _bool(r.steam, true),
@@ -50,6 +59,7 @@ function normalizeConfig(data) {
     blockKeybinds: _bool(m.blockKeybinds, true),
     toggleKeys: _keys(m.toggleKeys, ["ALT + X", "SUPER + ALT + W"]),
     font: (typeof m.font === "string" && m.font.trim()) ? m.font.trim() : DEFAULT_FONT,
+    view: VIEWS.indexOf(m.view) >= 0 ? m.view : "grid",
     grid: {
       columns: _clampInt(g.columns, 2, 10, 5),
       thumbHeight: _clampInt(g.thumbHeight, 80, 400, 180)
@@ -112,6 +122,24 @@ function gridNav(index, key, columns, count) {
   case "end": n = count - 1; break
   case "pageup": n = index - cols * PAGE_ROWS; break
   case "pagedown": n = index + cols * PAGE_ROWS; break
+  }
+  return Math.max(0, Math.min(count - 1, n))
+}
+
+// One-row views (coverflow, filmstrip, slices): every arrow steps one card,
+// page keys jump PAGE_STEP cards. Same contract as gridNav.
+var PAGE_STEP = 5
+function rowNav(index, key, count) {
+  if (count <= 0) return -1
+  if (index < 0 || index >= count) return 0
+  var n = index
+  switch (key) {
+  case "left": case "up": n = index - 1; break
+  case "right": case "down": n = index + 1; break
+  case "home": n = 0; break
+  case "end": n = count - 1; break
+  case "pageup": n = index - PAGE_STEP; break
+  case "pagedown": n = index + PAGE_STEP; break
   }
   return Math.max(0, Math.min(count - 1, n))
 }

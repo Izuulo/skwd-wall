@@ -25,5 +25,7 @@ SectionLabel 1.0 SectionLabel.qml
 SettingsBody 1.0 SettingsBody.qml
 Sheet 1.0 Sheet.qml
 SidePanel 1.0 SidePanel.qml
+ThumbBadges 1.0 ThumbBadges.qml
 ThumbMenu 1.0 ThumbMenu.qml
 WallGrid 1.0 WallGrid.qml
+WallView 1.0 WallView.qml
