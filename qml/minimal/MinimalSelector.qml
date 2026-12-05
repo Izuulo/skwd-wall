@@ -241,8 +241,8 @@ Scope {
   }
 
   // ── the strip the bars reserve above the picker (the picker window stops below it):
-  // dimmed with the flipped card's scrim, and blurred by Hyprland once it is dark enough
-  // (layer rule on skwd-wall-minimal-dim, ignore_alpha 0.3) ──
+  // dimmed with the flipped card's scrim. Not blurred: Hyprland's blur smears a thin bar
+  // into a flat grey band, dimmed it stays readable ──
   PanelWindow {
     id: barDim
     readonly property real gap: mainWin.screen ? mainWin.screen.height - mainWin.height : 0
