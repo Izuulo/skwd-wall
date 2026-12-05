@@ -25,6 +25,7 @@ MRow 1.0 MRow.qml
 MSlider 1.0 MSlider.qml
 MToggle 1.0 MToggle.qml
 RailButton 1.0 RailButton.qml
+RowWheel 1.0 RowWheel.qml
 SectionLabel 1.0 SectionLabel.qml
 SettingsBody 1.0 SettingsBody.qml
 Sheet 1.0 Sheet.qml

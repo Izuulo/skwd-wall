@@ -45,21 +45,6 @@ WallView {
   // the view's currentIndex is the truth; the list follows it (and reports back if it clamps)
   onCurrentIndexChanged: if (list.currentIndex !== currentIndex) list.currentIndex = currentIndex
 
-  // one notch = one slice, either wheel axis; hi-res wheels accumulate to a notch
-  property real _wheelAcc: 0
-  WheelHandler {
-    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-    onWheel: function(ev) {
-      const d = Math.abs(ev.angleDelta.y) >= Math.abs(ev.angleDelta.x) ? ev.angleDelta.y : ev.angleDelta.x
-      sv._wheelAcc += d
-      while (Math.abs(sv._wheelAcc) >= 120) {
-        const back = sv._wheelAcc > 0
-        sv._wheelAcc += back ? -120 : 120
-        const n = L.rowNav(sv.currentIndex, back ? "left" : "right", sv.count)
-        if (n >= 0) { sv.keyboardNav = true; sv.currentIndex = n }
-      }
-    }
-  }
 
   Item {
     id: content
@@ -258,4 +243,15 @@ WallView {
     styleColor: "#90000000"
   }
 
+  // wheel / touchpad, either axis: one notch = one slice
+  RowWheel {
+    anchors.fill: parent
+    z: 5
+    onStep: function(n) {
+      if (sv.count === 0) return
+      sv.keyboardNav = true
+      const from = sv.currentIndex < 0 ? 0 : sv.currentIndex
+      sv.currentIndex = Math.max(0, Math.min(sv.count - 1, from + n))
+    }
+  }
 }

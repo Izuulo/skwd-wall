@@ -9,4 +9,10 @@ QT_QPA_PLATFORM=offscreen qs -p "$DIR/qs" >"$RT/out.log" 2>&1
 code=$?
 sed 's/\x1b\[[0-9;]*m//g' "$RT/out.log" | grep -aE 'QMLTEST|  - ' || true
 rm -rf "$RT"
+# input tests (synthetic wheel events) need QtTest's runner
+QTR=/usr/lib/qt6/bin/qmltestrunner; [ -x "$QTR" ] || QTR="$(command -v qmltestrunner6 || command -v qmltestrunner)"
+if [ -x "$QTR" ]; then
+  out="$(QT_QPA_PLATFORM=offscreen "$QTR" -input "$DIR/qmltest" 2>&1)" || code=1
+  printf '%s\n' "$out" | grep -aE '^(FAIL|Totals)|Actual|Expected'
+fi
 exit $code

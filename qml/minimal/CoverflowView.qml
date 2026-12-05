@@ -87,22 +87,6 @@ WallView {
 
     NumberAnimation { id: scrollAnim; target: list; property: "contentX"; duration: 320; easing.type: Easing.OutCubic }
 
-    // One wheel notch (either axis) = one card. Touchpads send small deltas: they add up.
-    property real _acc: 0
-    WheelHandler {
-      acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-      onWheel: function(ev) {
-        const d = Math.abs(ev.angleDelta.x) > Math.abs(ev.angleDelta.y) ? ev.angleDelta.x : ev.angleDelta.y
-        list._acc += d
-        let steps = 0
-        while (list._acc >= 120) { list._acc -= 120; steps-- }
-        while (list._acc <= -120) { list._acc += 120; steps++ }
-        if (steps === 0 || cv.count === 0) return
-        cv.keyboardNav = false
-        const from = cv.currentIndex < 0 ? 0 : cv.currentIndex
-        cv.currentIndex = Math.max(0, Math.min(cv.count - 1, from + steps))
-      }
-    }
 
     delegate: Item {
       id: slot
@@ -265,6 +249,18 @@ WallView {
       font.family: cv.colors ? cv.colors.font : "monospace"
       font.pixelSize: 12
       color: cv.colors ? cv.colors.surfaceText : "#e4e4e6"
+    }
+  }
+
+  // wheel / touchpad, either axis: one notch = one card
+  RowWheel {
+    anchors.fill: parent
+    z: 5
+    onStep: function(n) {
+      if (cv.count === 0) return
+      cv.keyboardNav = false
+      const from = cv.currentIndex < 0 ? 0 : cv.currentIndex
+      cv.currentIndex = Math.max(0, Math.min(cv.count - 1, from + n))
     }
   }
 }

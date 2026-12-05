@@ -85,24 +85,6 @@ WallView {
 
       NumberAnimation { id: scrollAnim; target: strip; property: "contentX"; duration: 240; easing.type: Easing.OutCubic }
 
-      // One wheel notch = one card (either axis). Hi-res wheels and touchpads send small
-      // deltas, so they are summed until a whole notch (or card width of pixels) builds up.
-      property real _acc: 0
-      WheelHandler {
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onWheel: function(ev) {
-          const touch = ev.device.type === PointerDevice.TouchPad && (ev.pixelDelta.x !== 0 || ev.pixelDelta.y !== 0)
-          const d = touch
-            ? (Math.abs(ev.pixelDelta.x) > Math.abs(ev.pixelDelta.y) ? -ev.pixelDelta.x : -ev.pixelDelta.y) / (fv.cardWidth * 0.4)
-            : (Math.abs(ev.angleDelta.x) > Math.abs(ev.angleDelta.y) ? -ev.angleDelta.x : -ev.angleDelta.y) / 120
-          strip._acc += d
-          const steps = strip._acc > 0 ? Math.floor(strip._acc) : Math.ceil(strip._acc)
-          if (steps === 0) return
-          strip._acc -= steps
-          const n = Math.max(0, Math.min(fv.count - 1, (fv.currentIndex < 0 ? 0 : fv.currentIndex + steps)))
-          if (n !== fv.currentIndex) { fv.currentIndex = n; fv.centre(n, true) }
-        }
-      }
 
       delegate: Item {
         id: cell
@@ -223,4 +205,14 @@ WallView {
     color: fv.colors ? fv.colors.alpha(fv.colors.surfaceText, 0.85) : "#ddd"
   }
 
+  // wheel / touchpad, either axis: one notch = one card
+  RowWheel {
+    anchors.fill: parent
+    z: 5
+    onStep: function(n) {
+      if (fv.count === 0) return
+      const i = Math.max(0, Math.min(fv.count - 1, (fv.currentIndex < 0 ? 0 : fv.currentIndex + n)))
+      if (i !== fv.currentIndex) { fv.currentIndex = i; fv.centre(i, true) }
+    }
+  }
 }
