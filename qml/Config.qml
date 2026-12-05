@@ -119,6 +119,11 @@ QtObject {
         return (v === "awww") ? "awww" : "skwd-paper"
     }
 
+    // wallfx (wallfx/ in this repo): static wallpapers change with an outline /
+    // pixel-colony transition drawn by the skwd-wallfx Quickshell instance
+    // instead of awww's. "paper": {"wallfx": false} turns it off.
+    readonly property bool wallfxEnabled: wallpaperEngine === "awww" && _data.paper?.wallfx !== false
+
     readonly property string awwwTransitionType: _data.paper?.awww?.transitionType ?? "wipe"
     readonly property int    awwwTransitionDurationMs: {
         var v = _data.paper?.awww?.transitionDurationMs

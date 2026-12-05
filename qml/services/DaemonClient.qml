@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import ".."
 
 QtObject {
     id: client
@@ -150,6 +151,15 @@ QtObject {
     function hide()   { call("wall.hide", {}) }
 
     function applyStatic(path, outputs, neighbors, screens, callback) {
+        // wallfx: the helper covers the screen with the transition, swaps awww
+        // underneath, then makes this same wall.apply call itself (falls back to
+        // a plain apply when the skwd-wallfx instance isn't running).
+        if (Config.wallfxEnabled && Config.installDir !== ""
+                && !(neighbors && neighbors.length) && !(screens && screens.length)) {
+            Quickshell.execDetached([Config.installDir + "/wallfx/wallfx", "apply", path].concat(outputs || []))
+            if (callback) callback({ok: true})
+            return
+        }
         var params = {type: "static", path: path}
         if (outputs && outputs.length > 0) params.outputs = outputs
         if (neighbors && neighbors.length > 0) params.neighbors = neighbors
