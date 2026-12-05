@@ -152,6 +152,22 @@ QtObject {
     function show()   { call("wall.show", {}) }
     function hide()   { call("wall.hide", {}) }
 
+    // Upstream daemon gaps (see scripts/clear-covers): with paper.engine "awww"
+    // a static/video apply leaves linux-wallpaperengine running on top, and
+    // Workshop video players are never stopped. Clear them, then apply.
+    property Component _coverClearer: Component {
+        Process {
+            property var then: null
+            onExited: { var f = then; then = null; destroy(); if (f) f() }
+        }
+    }
+    function _clearCoversThen(kind, outputs, fn) {
+        if (Config.installDir === "") { fn(); return }
+        var p = _coverClearer.createObject(client)
+        p.then = fn
+        p.command = [Config.installDir + "/scripts/clear-covers", kind].concat(outputs || [])
+        p.running = true
+    }
     function applyStatic(path, outputs, neighbors, screens, callback) {
         // wallfx: the helper covers the screen with the transition, swaps awww
         // underneath, then makes this same wall.apply call itself (falls back to
@@ -171,7 +187,7 @@ QtObject {
         if (outputs && outputs.length > 0) params.outputs = outputs
         if (neighbors && neighbors.length > 0) params.neighbors = neighbors
         if (screens && screens.length > 0) params.screens = screens
-        call("wall.apply", params, callback)
+        _clearCoversThen("static", outputs, function() { call("wall.apply", params, callback) })
     }
     function applyVideo(path, outputs, neighbors, screens, audioMap, volumeMap, callback) {
         client.lastApplyFx = false
@@ -181,14 +197,14 @@ QtObject {
         if (screens && screens.length > 0) params.screens = screens
         if (audioMap) params.outputs_audio = audioMap
         if (volumeMap) params.outputs_volume = volumeMap
-        call("wall.apply", params, callback)
+        _clearCoversThen("video", outputs, function() { call("wall.apply", params, callback) })
     }
     function applyWE(weId, screens, audioMap, volumeMap, callback) {
         client.lastApplyFx = false
         var params = {type: "we", we_id: weId, screens: screens || []}
         if (audioMap) params.outputs_audio = audioMap
         if (volumeMap) params.outputs_volume = volumeMap
-        call("wall.apply", params, callback)
+        _clearCoversThen("we", screens, function() { call("wall.apply", params, callback) })
     }
     function restore(callback) { call("wall.restore", {}, callback) }
     function outputs(callback) { call("wall.outputs", {}, callback) }

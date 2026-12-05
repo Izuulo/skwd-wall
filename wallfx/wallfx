@@ -621,6 +621,9 @@ def _apply(img, outputs, extra):
     if not os.path.isfile(img) or not img.lower().endswith(IMAGE_EXTS) \
             or _running("mpvpaper", "linux-wallpaper", "skwd-paper") or not _running("awww-daemon"):
         _state("skip")
+        # The daemon leaves scenes / Workshop videos on top of an awww apply.
+        subprocess.run([os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+                                     "scripts", "clear-covers"), "static", *outputs])
         return 0 if daemon_apply(img, outputs, extra) else 1
     olds = awww_current()
     kind, field, line = choose(img)
