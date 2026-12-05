@@ -5,7 +5,8 @@ import ".."
 import "../services"
 
 // Back of a turned-over card (see CardFlip): the wallpaper blurred and dimmed, its details,
-// tags and actions. Hex cards keep everything inside the hexagon's middle band.
+// tags and actions. Hex cards keep everything inside the hexagon's middle band,
+// slanted ones inside the parallelogram.
 Item {
   id: cb
 
@@ -57,9 +58,11 @@ Item {
   // ── content ──
   Item {
     id: area
-    x: cb.hex ? cb.width * 0.13 : 28
+    // slant: inset by the lean on both sides so the slanted edges miss the content
+    readonly property real lean: cb.flip ? cb.flip.lean : 0
+    x: cb.hex ? cb.width * 0.13 : 28 + lean
     y: cb.hex ? cb.height * 0.2 : 24
-    width: cb.hex ? cb.width * 0.74 : cb.width - 56
+    width: cb.hex ? cb.width * 0.74 : cb.width - 56 - 2 * lean
     height: cb.hex ? cb.height * 0.6 : cb.height - 48
 
     // title + favourite

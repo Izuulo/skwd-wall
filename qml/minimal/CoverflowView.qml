@@ -33,6 +33,8 @@ WallView {
   readonly property real sideBase: 0.6                       // scale of the first neighbour
   readonly property real radius: colors ? Math.max(4, colors.radiusThumb * 0.6) : 8
   cardRadius: radius
+  cardShape: "slant"
+  cardSlant: Math.abs(skew)
 
   // ── navigation ──
   function navigate(key) {

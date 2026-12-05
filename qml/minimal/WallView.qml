@@ -14,7 +14,7 @@ import QtQuick
 //   fn   navigate(key) key: left right up down home end pageup pagedown;
 //                      move currentIndex, scroll it into view, return true if handled
 //   sig  activated(item, pickMonitors), contextRequested(item, x, y)  (x, y in view coords)
-//   out  contextIndex / contextRect, cardShape, cardRadius   (what CardFlip lifts out)
+//   out  contextIndex / contextRect, cardShape, cardRadius, cardSlant   (what CardFlip lifts out)
 //   in   liftedIndex   (host.liftedIndex) the card CardFlip has lifted out: draw it hidden
 //
 // Each view declares positionAt and navigate itself.
@@ -48,7 +48,10 @@ Item {
   // (view coords) before contextRequested; while it is lifted out, the view hides it.
   property int contextIndex: -1
   property rect contextRect: Qt.rect(0, 0, 0, 0)
-  property string cardShape: "rect"          // "rect" | "hex"
+  property string cardShape: "rect"          // "rect" | "hex" | "slant"
+  // slant: the card is a "/" parallelogram inside the rect cardRect() returns; the top
+  // edge starts cardSlant * height in from the left, the bottom edge ends as far from the right
+  property real cardSlant: 0
   property real cardRadius: colors ? colors.radiusThumb : 12
   readonly property int liftedIndex: host && host.liftedIndex !== undefined ? host.liftedIndex : -1
 

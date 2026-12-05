@@ -27,8 +27,10 @@ Item {
 
   property var item: null          // { name, type, thumb, path, weId, videoFile, mtime, applyCount, hue, saturation }
   property int index: -1
-  property string shape: "rect"     // "rect" | "hex"
+  property string shape: "rect"     // "rect" | "hex" | "slant"
   property real radius: 12
+  property real slant: 0            // "slant": horizontal lean per px of height (WallView.cardSlant)
+  readonly property real lean: shape === "slant" ? slant * card.height : 0   // px, at the current size
   property bool inPlace: false
   property real fromX; property real fromY; property real fromW; property real fromH
   property real toX; property real toY; property real toW; property real toH
@@ -38,15 +40,20 @@ Item {
   signal tagSearch(string tag)
 
   // r: the card's rect in our coordinates
-  function show(it, idx, r, cardShape, cardRadius) {
+  function show(it, idx, r, cardShape, cardRadius, cardSlant) {
     if (!it || !r) return
     flipAnim.stop()
     item = it
     index = idx
-    shape = cardShape === "hex" ? "hex" : "rect"
+    slant = cardSlant > 0 ? cardSlant : 0
+    shape = cardShape === "hex" ? "hex" : (cardShape === "slant" && slant > 0) ? "slant" : "rect"
     radius = cardRadius > 0 ? cardRadius : 12
     fromX = r.x; fromY = r.y; fromW = Math.max(40, r.width); fromH = Math.max(40, r.height)
-    inPlace = shape === "rect" && fromW >= 600 && fromH >= 340
+    const k = shape === "slant" ? slant : 0
+    // big cards turn over where they are, unless they are (partly) off screen, e.g. a
+    // list still scrolling to them
+    inPlace = shape !== "hex" && fromW - k * fromH >= 600 && fromH >= 340
+      && fromX >= 0 && fromY >= 0 && fromX + fromW <= width && fromY + fromH <= height
     if (inPlace) {
       toX = fromX; toY = fromY; toW = fromW; toH = fromH
     } else if (shape === "hex") {
@@ -54,8 +61,10 @@ Item {
       toW = toH * fromW / fromH
       toX = (width - toW) / 2; toY = (height - toH) / 2
     } else {
-      toW = Math.min(800, width * 0.56)
-      toH = Math.round(toW * 0.6)
+      // the parallelogram's width matches a rect card's; its bounding box is wider by the lean
+      const w = Math.min(800, width * 0.56)
+      toH = Math.round(w * 0.6)
+      toW = w + k * toH
       toX = (width - toW) / 2; toY = (height - toH) / 2
     }
     cardBack.reset()
@@ -274,7 +283,7 @@ Item {
   // once at the final size and stretched by MultiEffect (so the path is not rebuilt on
   // every animation frame). Separate items: a Shape toggled by `visible` inside a hidden
   // layer never got drawn into it.
-  readonly property Item cardMask: shape === "hex" ? hexMask : rectMask
+  readonly property Item cardMask: shape === "hex" ? hexMask : shape === "slant" ? slantMask : rectMask
   Item {
     id: rectMask
     width: card.width
@@ -284,6 +293,20 @@ Item {
     Rectangle {
       anchors.fill: parent
       radius: cf.radius
+      color: "white"
+    }
+  }
+  // "/" parallelogram: a rounded rect sheared so its top edge starts `lean` in from the
+  // left and its bottom edge ends `lean` short of the right (as the coverflow draws it)
+  Item {
+    id: slantMask
+    width: card.width
+    height: card.height
+    visible: false
+    layer.enabled: true
+    layer.smooth: true
+    SlantRect {
+      flip: cf
       color: "white"
     }
   }

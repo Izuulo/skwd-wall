@@ -38,3 +38,4 @@ WallView 1.0 WallView.qml
 CardFlip 1.0 CardFlip.qml
 CardBack 1.0 CardBack.qml
 CardOutline 1.0 CardOutline.qml
+SlantRect 1.0 SlantRect.qml

@@ -23,6 +23,8 @@ WallView {
   implicitHeight: stripHeight + captionHeight
   framed: false                              // sits straight on the wallpaper
   cardRadius: 6
+  cardShape: "slant"
+  cardSlant: skew / Math.max(1, stripHeight)
   navHint: "←→ browse"
   busy: list.moving || list.scrolling
 

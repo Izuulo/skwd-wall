@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 
-// Faint edge for a CardFlip face: rounded rectangle or hexagon (the face's mask keeps
+// Faint edge for a CardFlip face: rounded rectangle, parallelogram or hexagon (the face's mask keeps
 // the inner half of the stroke).
 Item {
   id: co
@@ -12,6 +12,13 @@ Item {
     visible: co.flip && co.flip.shape === "rect"
     anchors.fill: parent
     radius: co.flip ? co.flip.radius : 12
+    color: "transparent"
+    border.width: 1.5
+    border.color: co.edge
+  }
+  SlantRect {
+    visible: co.flip && co.flip.shape === "slant"
+    flip: co.flip
     color: "transparent"
     border.width: 1.5
     border.color: co.edge

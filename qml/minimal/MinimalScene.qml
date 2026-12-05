@@ -132,7 +132,7 @@ FocusScope {
     var d = cardData(idx)
     if (!d || !view) return
     var p = view.mapToItem(scene, r.x, r.y, r.width, r.height)
-    flip.show(d, idx, p, view.cardShape, view.cardRadius)
+    flip.show(d, idx, p, view.cardShape, view.cardRadius, view.cardSlant)
   }
   // keyboard: lifts the selected card out of its slot (scrolled into view first when it
   // has no delegate yet)
