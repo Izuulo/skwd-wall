@@ -15,7 +15,6 @@ Item {
     // Count notches only (120 = one card). Don't use pixelDelta: on Wayland a plain mouse
     // wheel reports as a TouchPad and sends 15 px a notch alongside angle 120.
     // Wheel down / swipe right-to-left moves forward.
-    console.debug("RowWheel", horizontal ? "h" : "v", "angle", ang)   // TEMP: remove once confirmed live
     _acc += -ang / 120
     const n = _acc > 0 ? Math.floor(_acc) : Math.ceil(_acc)
     if (n !== 0) { _acc -= n; step(n) }
