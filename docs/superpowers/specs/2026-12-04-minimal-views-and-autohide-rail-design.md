@@ -27,10 +27,24 @@ the menu).
 | Grid | the existing fading grid | `gridNav` |
 | Coverflow | tilted cards in one row, selected centred and largest, blurred copy behind; no card | `rowNav` |
 | Filmstrip | one row of large flat 16:9 cards, selection centred | `rowNav` |
-| Slices | tall skewed strips, the selected one widens | `rowNav` |
+| Slices | tall skewed strips, the selected one widens; no card, straight on the wallpaper | `rowNav` |
 | Hex | honeycomb with offset rows | `gridNav` (same column index is the honeycomb neighbour) |
 
-`rowNav`: every arrow steps one card, page keys jump five.
+`rowNav`: every arrow steps one card, page keys jump five. On the one-row views the mouse
+wheel (either axis, touchpads accumulate) steps one card per notch.
+
+Filmstrip and Slices soften their ends with `EdgeFade` (a layer effect): towards each side
+the strip goes out of focus, then fades to transparent. Note for MultiEffect gradient masks:
+`maskThresholdMin: 0.5, maskSpreadAtMin: 1.0` gives a smooth ramp; `0.0 / 1.0` shows
+everything (the earlier fade masks did nothing).
+
+## Search and filters bar
+
+`ViewFilterBar` sits under every view, above the key hints (inside the card when the view
+is framed, on its own frosted pill when not): search field, type chips, 12 hue dots + mono,
+favourites, and Reset while anything is on. `/` or Ctrl+F focuses the search; Return, Esc
+(on an empty field) or ↑/↓ hand the keys back to the view. The Filter side panel still has
+sort, folders and tags.
 
 ## Auto-hiding rail
 

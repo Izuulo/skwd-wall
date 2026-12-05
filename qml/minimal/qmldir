@@ -2,6 +2,7 @@ AudioPanel 1.0 AudioPanel.qml
 Backdrop 1.0 Backdrop.qml
 Chip 1.0 Chip.qml
 CoverflowView 1.0 CoverflowView.qml
+EdgeFade 1.0 EdgeFade.qml
 FilmstripView 1.0 FilmstripView.qml
 FilterPanel 1.0 FilterPanel.qml
 HexView 1.0 HexView.qml
@@ -31,5 +32,6 @@ SidePanel 1.0 SidePanel.qml
 SlicesView 1.0 SlicesView.qml
 ThumbBadges 1.0 ThumbBadges.qml
 ThumbMenu 1.0 ThumbMenu.qml
+ViewFilterBar 1.0 ViewFilterBar.qml
 WallGrid 1.0 WallGrid.qml
 WallView 1.0 WallView.qml

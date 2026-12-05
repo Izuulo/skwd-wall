@@ -172,7 +172,7 @@ FocusScope {
   // ── keyboard ──
   focus: true
   Keys.onPressed: function(e) {
-    if (filterBody.searchFocused) return
+    if (filterBody.searchFocused || filterBar.searchFocused) return
     var ctrl = (e.modifiers & Qt.ControlModifier)
     var k = ""
     switch (e.key) {
@@ -205,7 +205,7 @@ FocusScope {
       if (!closeTop()) closeRequested()
       e.accepted = true
     } else if (e.key === Qt.Key_Slash || (ctrl && e.key === Qt.Key_F)) {
-      if (cfg.rail.filter) { panel = "filter"; filterBody.focusSearch() }
+      filterBar.focusSearch()
       e.accepted = true
     } else if (ctrl && e.key === Qt.Key_X) {
       service.selectedTypeFilter = ""; service.selectedColorFilter = -1
@@ -336,7 +336,7 @@ FocusScope {
   Behavior on _rightInset { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
   // room the view may use (see WallView)
   readonly property real viewAvailWidth: Math.max(200, width - _leftInset - _rightInset - 28)
-  readonly property real viewAvailHeight: Math.max(200, height - 200)
+  readonly property real viewAvailHeight: Math.max(200, height - 250)
   readonly property var view: viewLoader.item
   readonly property bool _framed: !!view && view.framed
   property int _keepIndex: -1
@@ -346,10 +346,10 @@ FocusScope {
     id: gridCard
     z: 1
     visible: scene._framed
-    x: viewLoader.x - 14
+    x: Math.min(viewLoader.x, filterBar.x) - 14
     y: viewLoader.y - 14
-    width: viewLoader.width + 28
-    height: viewLoader.height + 14 + 40
+    width: Math.max(viewLoader.width, filterBar.width) + 28
+    height: viewLoader.height + 14 + 14 + filterBar.height + 40
     radius: 18
     color: scene.colors ? scene.colors.alpha(scene.colors.surface, 0.78) : "#c8131315"
     border.width: 1
@@ -365,7 +365,7 @@ FocusScope {
     width: scene.view ? Math.min(scene.viewAvailWidth, scene.view.implicitWidth) : 0
     height: scene.view ? Math.min(scene.viewAvailHeight, scene.view.implicitHeight) : 0
     x: scene._leftInset + 14 + (scene.viewAvailWidth - width) / 2
-    y: Math.round((scene.height - height - 26) / 2)
+    y: Math.round((scene.height - height - 26 - 44) / 2)
     opacity: scene.sheet !== "" ? 0.2 : 1
     Behavior on opacity { NumberAnimation { duration: 200 } }
     onLoaded: {
@@ -391,10 +391,26 @@ FocusScope {
     }
   }
 
+  // search + filters, between the view and the key hints
+  ViewFilterBar {
+    id: filterBar
+    z: 3
+    enabled: !scene.modal
+    colors: scene.colors
+    service: scene.service
+    backed: !scene._framed
+    width: implicitWidth
+    height: implicitHeight
+    x: Math.round(viewLoader.x + (viewLoader.width - width) / 2)
+    y: viewLoader.y + viewLoader.height + 14
+    opacity: viewLoader.opacity
+    onSearchDone: scene.forceActiveFocus()
+  }
+
   // count + key hints, under the card (or the unframed view)
   Text {
     z: 3
-    y: scene._framed ? gridCard.y + gridCard.height - 28 : viewLoader.y + viewLoader.height + 14
+    y: scene._framed ? gridCard.y + gridCard.height - 28 : filterBar.y + filterBar.height + 12
     x: viewLoader.x + (viewLoader.width - width) / 2
     opacity: viewLoader.opacity
     text: (scene.model ? scene.model.count : 0) + " wallpapers   ·   "
@@ -402,7 +418,9 @@ FocusScope {
       + "↵ apply   ·   ctrl ↵ pick monitors   ·   / search   ·   esc close"
     font.family: scene.colors ? scene.colors.font : "monospace"
     font.pixelSize: 11
-    color: scene.colors ? scene.colors.alpha(scene.colors.surfaceText, 0.45) : "#888"
+    color: scene.colors ? scene.colors.alpha(scene.colors.surfaceText, scene._framed ? 0.45 : 0.7) : "#888"
+    style: scene._framed ? Text.Normal : Text.Raised      // straight on the wallpaper: keep it readable
+    styleColor: "#90000000"
   }
 
   // ── sheets ──
