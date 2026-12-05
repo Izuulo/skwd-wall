@@ -9,16 +9,19 @@ Item {
   property var item: null
   property bool isFavourite: false
   property bool open: false
+  // Delete needs a second click: the first one arms it and relabels the row.
+  property bool confirmDelete: false
   signal chosen(string action)
 
   function popup(it, fav, px, py) {
     item = it
     isFavourite = fav
+    confirmDelete = false
     box.x = Math.min(px, width - box.width - 8)
     box.y = Math.min(py, height - box.height - 8)
     open = true
   }
-  function close() { open = false }
+  function close() { open = false; confirmDelete = false }
 
   readonly property var _entries: {
     var e = [
@@ -28,6 +31,9 @@ Item {
       { a: "effects", t: "Effects…", i: "\u{f0a0e}" }
     ]
     if (item && item.type === "we") e.push({ a: "steam", t: "Open Steam page", i: "\u{f04d3}" })
+    e.push(confirmDelete
+      ? { a: "delete", t: "Click again to move to Trash", i: "\u{f0a7a}", danger: true }
+      : { a: "delete", t: "Delete…", i: "\u{f0a7a}", danger: true })
     return e
   }
 
@@ -59,7 +65,12 @@ Item {
           id: entry
           required property var modelData
           width: col.width; height: 34; radius: 9
-          color: rowHover.hovered && menu.colors ? menu.colors.alpha(menu.colors.primary, 0.16) : "transparent"
+          readonly property bool danger: entry.modelData.danger === true
+          readonly property color accent: danger
+            ? (menu.colors && menu.colors.error !== undefined ? menu.colors.error : "#e06c75")
+            : (menu.colors ? menu.colors.primary : "#9499b2")
+          color: (rowHover.hovered || (danger && menu.confirmDelete)) && menu.colors
+            ? menu.colors.alpha(entry.accent, danger && menu.confirmDelete ? 0.24 : 0.16) : "transparent"
           Row {
             anchors.left: parent.left; anchors.leftMargin: 10
             anchors.verticalCenter: parent.verticalCenter
@@ -69,17 +80,25 @@ Item {
               text: entry.modelData.i
               font.family: menu.colors ? menu.colors.iconFont : "Symbols Nerd Font"
               font.pixelSize: 15
-              color: menu.colors ? menu.colors.primary : "#9499b2"
+              color: entry.accent
             }
             Text {
               text: entry.modelData.t
               font.family: menu.colors ? menu.colors.font : "monospace"
               font.pixelSize: 12
-              color: menu.colors ? menu.colors.surfaceText : "#ddd"
+              color: entry.danger ? entry.accent : (menu.colors ? menu.colors.surfaceText : "#ddd")
             }
           }
           HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
-          TapHandler { onTapped: { menu.close(); menu.chosen(entry.modelData.a) } }
+          TapHandler {
+            onTapped: {
+              if (entry.modelData.a === "delete" && !menu.confirmDelete) { menu.confirmDelete = true; return }
+              var it = menu.item
+              menu.close()
+              menu.item = it
+              menu.chosen(entry.modelData.a)
+            }
+          }
         }
       }
     }

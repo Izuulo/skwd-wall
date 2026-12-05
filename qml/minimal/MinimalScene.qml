@@ -493,6 +493,43 @@ FocusScope {
       else if (action === "favourite") scene.service.toggleFavourite(it.name, it.weId)
       else if (action === "effects") { scene.previewItem = it; scene.panel = ""; scene.sheet = "effects" }
       else if (action === "steam") scene.service.openSteamPage(it.weId)
+      else if (action === "delete") scene.deleteItem(it)
+    }
+  }
+
+  // ── delete ──
+  // Moves the file (or the Workshop item's folder) to the freedesktop Trash, so it can be
+  // restored, then asks the daemon to forget it. The daemon's own wall.delete would erase
+  // the file permanently; by the time it runs the file is already gone, so it only clears
+  // the database row and broadcasts skwd.wall.file_removed.
+  function deleteItem(it) {
+    if (!it || trashProc.running) return
+    if (previewMode) { toast("Preview mode: would delete " + it.name); return }
+    var target = it.type === "we"
+      ? (Config.weDir && it.weId ? Config.weDir + "/" + it.weId : "")
+      : (it.path || "")
+    if (!target) { toast("Can't find the file for " + it.name); return }
+    trashProc.item = { name: it.name, type: it.type, weId: it.weId || "" }
+    trashProc.command = ["gio", "trash", "--", target]
+    trashProc.running = true
+  }
+
+  Process {
+    id: trashProc
+    property var item: null
+    stderr: StdioCollector { id: trashErr }
+    onExited: function(code) {
+      var it = trashProc.item
+      trashProc.item = null
+      if (!it) return
+      if (code !== 0) {
+        scene.toast("Couldn't move to Trash: " + (trashErr.text.trim() || ("exit " + code)))
+        return
+      }
+      scene.service.deleteWallpaperItem(it.type, it.name, it.weId)
+      scene.toast(it.type === "we"
+        ? "Moved to Trash. Unsubscribe on Steam too, or it will download again"
+        : "Moved " + it.name + " to Trash")
     }
   }
 
