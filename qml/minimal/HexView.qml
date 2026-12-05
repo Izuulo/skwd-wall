@@ -107,7 +107,7 @@ WallView {
     layer.effect: MultiEffect {
       maskEnabled: true
       maskSource: fadeMask
-      maskThresholdMin: 0.0
+      maskThresholdMin: 0.5
       maskSpreadAtMin: 1.0
     }
 

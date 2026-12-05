@@ -36,7 +36,8 @@ wheel (either axis, touchpads accumulate) steps one card per notch.
 Filmstrip and Slices soften their ends with `EdgeFade` (a layer effect): towards each side
 the strip goes out of focus, then fades to transparent. Note for MultiEffect gradient masks:
 `maskThresholdMin: 0.5, maskSpreadAtMin: 1.0` gives a smooth ramp; `0.0 / 1.0` shows
-everything (the earlier fade masks did nothing).
+everything (the earlier fade masks did nothing; Grid, Hex and the Steam/Wallhaven
+sheets now use 0.5 too).
 
 ## Search and filters bar
 
