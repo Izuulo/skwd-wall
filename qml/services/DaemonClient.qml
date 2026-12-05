@@ -154,9 +154,12 @@ QtObject {
         // wallfx: the helper covers the screen with the transition, swaps awww
         // underneath, then makes this same wall.apply call itself (falls back to
         // a plain apply when the skwd-wallfx instance isn't running).
-        if (Config.wallfxEnabled && Config.installDir !== ""
-                && !(neighbors && neighbors.length) && !(screens && screens.length)) {
-            Quickshell.execDetached([Config.installDir + "/wallfx/wallfx", "apply", path].concat(outputs || []))
+        if (Config.wallfxEnabled && Config.installDir !== "") {
+            var extra = {}
+            if (neighbors && neighbors.length) extra.neighbors = neighbors
+            if (screens && screens.length) extra.screens = screens
+            Quickshell.execDetached([Config.installDir + "/wallfx/wallfx", "apply",
+                                     "--extra", JSON.stringify(extra), path].concat(outputs || []))
             if (callback) callback({ok: true})
             return
         }

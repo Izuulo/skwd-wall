@@ -19,13 +19,14 @@ arrives. That "when" is a map; this script makes the maps. Two kinds:
   silhouette, where along the outline each point is (so the line is drawn like
   a pen stroke), and in what order the rest arrives. Cached per image.
 
-    wallfx apply IMG [OUTPUT...]   change the wallpaper with a transition (what skwd-wall calls)
+    wallfx apply [--extra JSON] IMG [OUTPUT...]   change the wallpaper with a transition (what skwd-wall calls;
+                                   --extra: more wall.apply params, e.g. neighbors/screens)
     wallfx choose IMG              "perfil <map> <line>" or "contagio <map> <smooth>"
     wallfx perfil IMG [--force]    IMG's outline maps; exit 1 if it has no clear character
     wallfx warm [DIR]              precompute the outline maps of a folder
     wallfx spread                  a contagion map and its smooth twin
     wallfx colors IMG              "<ember> <ink>" for IMG
-    wallfx daemon-apply IMG [OUTPUT...]   plain skwd-daemon apply, no transition
+    wallfx daemon-apply [--extra JSON] IMG [OUTPUT...]   plain skwd-daemon apply, no transition
     wallfx install                 set up the cut-out venv (CUDA, a few GB)
 
 The cut-out needs ~/.local/share/wallfx/venv (rembg + onnxruntime-gpu +
@@ -553,8 +554,9 @@ def choose(img, wait=True):
 
 # ───────────────────────────── applying ─────────────────────────────
 
-def daemon_apply(img, outputs):
-    params = {"type": "static", "path": img}
+def daemon_apply(img, outputs, extra=None):
+    params = dict(extra or {})
+    params.update({"type": "static", "path": img})
     if outputs:
         params["outputs"] = outputs
     return subprocess.run(["skwd", "wall", "apply", json.dumps(params)],
@@ -590,22 +592,23 @@ def awww_current():
     return out
 
 
-def apply(img, outputs):
+def apply(img, outputs, extra):
     img = os.path.realpath(img)
     # A video or Wallpaper Engine scene is covering awww: what awww shows is not
     # what is on screen, so there is nothing to transition from.
     if not os.path.isfile(img) or not img.lower().endswith(IMAGE_EXTS) \
             or _running("mpvpaper", "linux-wallpaper", "skwd-paper") or not _running("awww-daemon"):
-        return 0 if daemon_apply(img, outputs) else 1
+        return 0 if daemon_apply(img, outputs, extra) else 1
     olds = awww_current()
     kind, field, line = choose(img)
     ember, ink = colors(img)
     r = subprocess.run(["qs", "-p", FX_SHELL, "ipc", "call", "wallfx", "play",
-                        img, kind, field, line, ember, ink, json.dumps(olds), ",".join(outputs)],
+                        img, kind, field, line, ember, ink, json.dumps(olds), ",".join(outputs),
+                        json.dumps(extra)],
                        capture_output=True, text=True)
     if r.returncode != 0 or "ok" not in r.stdout:
         # The fx instance is not running: apply it the plain way.
-        return 0 if daemon_apply(img, outputs) else 1
+        return 0 if daemon_apply(img, outputs, extra) else 1
     return 0
 
 
@@ -616,8 +619,16 @@ def main(argv):
     cmd, rest = argv[0], argv[1:]
     if cmd in ("apply", "choose", "perfil", "warm"):
         _reexec_in_venv()
+    extra = {}
+    if "--extra" in rest:
+        i = rest.index("--extra")
+        try:
+            extra = json.loads(rest[i + 1])
+        except (IndexError, ValueError):
+            pass
+        rest = rest[:i] + rest[i + 2:]
     if cmd == "apply":
-        code = apply(rest[0], rest[1:])
+        code = apply(rest[0], rest[1:], extra)
         # Newly added wallpapers (wallhaven downloads) get cut out in the
         # background, so the next change to them doesn't wait.
         if os.fork() == 0:
@@ -631,7 +642,7 @@ def main(argv):
                 os._exit(0)
         return code
     if cmd == "daemon-apply":
-        return 0 if daemon_apply(rest[0], rest[1:]) else 1
+        return 0 if daemon_apply(rest[0], rest[1:], extra) else 1
     if cmd == "choose":
         print(*choose(rest[0], wait="--no-wait" not in rest))
         return 0

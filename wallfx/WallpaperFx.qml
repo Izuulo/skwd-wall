@@ -24,12 +24,13 @@
 // its own: the wallpaper must change even if the effect can't be shown.
 //
 // IPC (wallfx/wallfx apply calls it):
-//   qs -p <this dir>/shell.qml ipc call wallfx play NEW KIND MAP LINE EMBER INK OLDS OUTPUTS
+//   qs -p <this dir>/shell.qml ipc call wallfx play NEW KIND MAP LINE EMBER INK OLDS OUTPUTS EXTRA
 //     KIND     contagio | perfil
 //     EMBER    #rrggbb, the new image's most vivid colour (contagion edge)
 //     INK      #rrggbb, its lightest tone (the outline)
 //     OLDS     JSON {"DP-1": "/old/path", ...} — what awww shows now, per output
 //     OUTPUTS  comma-separated outputs to change, or "" for all
+//     EXTRA    JSON of more wall.apply params for the daemon (neighbors, screens)
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -51,6 +52,7 @@ Scope {
     property string newPath: ""
     property var oldPaths: ({})
     property var outputs: []          // [] = every screen
+    property string extra: "{}"       // more wall.apply params for the daemon (neighbors, screens)
     property string kind: "contagio"
     property string fieldPath: ""
     property string linePath: ""
@@ -75,13 +77,14 @@ Scope {
     }
     function covers(name) { return root.outputs.length === 0 || root.outputs.indexOf(name) >= 0 }
 
-    function prepare(n, k, f, l, em, ik, olds, outs) {
+    function prepare(n, k, f, l, em, ik, olds, outs, ex) {
         if (root.active) root.finish()
         root.newPath = n
         root.kind = k === "perfil" ? "perfil" : "contagio"
         root.fieldPath = f; root.linePath = l || f
         try { root.oldPaths = JSON.parse(olds || "{}") } catch (e) { root.oldPaths = {} }
         root.outputs = (outs || "").split(",").filter(s => s !== "")
+        root.extra = ex || "{}"
         root.ember = root.lifted(Qt.color(em || "orange"))
         root.ink = Qt.color(ik || "white")
         root.t = 0; root.fade = 0; root.readyCount = 0; root.swapped = false
@@ -121,7 +124,7 @@ Scope {
     }
     // The daemon still does the "apply": state, matugen, skwd.wall.applied.
     function daemonApply(path) {
-        Quickshell.execDetached([root.helper, "daemon-apply", path].concat(root.outputs))
+        Quickshell.execDetached([root.helper, "daemon-apply", "--extra", root.extra, path].concat(root.outputs))
     }
     function finish() {
         fadeIn.stop(); run.stop(); fadeOut.stop(); watchdog.stop(); settle.stop()
@@ -183,8 +186,8 @@ Scope {
     IpcHandler {
         target: "wallfx"
         function play(newImg: string, kind: string, field: string, line: string,
-                      ember: string, ink: string, olds: string, outputs: string): string {
-            root.prepare(newImg, kind, field, line, ember, ink, olds, outputs); return "ok"
+                      ember: string, ink: string, olds: string, outputs: string, extra: string): string {
+            root.prepare(newImg, kind, field, line, ember, ink, olds, outputs, extra); return "ok"
         }
         function state(): string { return root.phase }
         function stats(): string { return root.lastStats }
