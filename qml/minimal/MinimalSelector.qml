@@ -96,8 +96,18 @@ Scope {
       return
     }
     quitFallback.restart()
-    if (hider.active) _hideNow = false      // -> hider.restored() -> quitTimer
+    // closed without applying: fade the picker (and the preview, back to the current
+    // wallpaper) out over the empty desktop first, then bring the windows back
+    if (hider.active && !_applied) closeFade.restart()
+    else if (hider.active) _hideNow = false // -> hider.restored() -> quitTimer
     else quitTimer.restart()
+  }
+
+  readonly property int fadeOutMs: 260
+  Timer {
+    id: closeFade
+    interval: sel.fadeOutMs
+    onTriggered: { quitFallback.restart(); sel._hideNow = false }
   }
 
   // ── minimalUi.waitForTransition: after an apply that went to wallfx, the picker fades out
@@ -143,7 +153,7 @@ Scope {
   Timer { id: quitFallback; interval: 1000; onTriggered: sel.showing = false }   // hyprctl never answered
   Timer {
     id: quitTimer
-    interval: 200                          // picker fade-out
+    interval: sel.fadeOutMs                // picker fade-out (no hider / after an apply)
     onTriggered: { sel.showing = false }
   }
 
@@ -151,7 +161,7 @@ Scope {
     if (showing) { svc.startCacheCheck(); _open() }
     else {
       _uiIn = false; _hideNow = false; _closing = false; _applied = false; quitFallback.stop()
-      _holding = false; _fxPlaying = false; holdStart.stop(); holdCap.stop()
+      _holding = false; _fxPlaying = false; holdStart.stop(); holdCap.stop(); closeFade.stop()
     }
   }
   Component.onCompleted: if (showing) { svc.startCacheCheck(); _open() }
@@ -180,7 +190,7 @@ Scope {
       solid: false
       tint: 0
       opacity: ((sel._uiIn || sel._applied) && scene.previewDiffers && !sel._fxPlaying) ? 1 : 0
-      Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+      Behavior on opacity { NumberAnimation { duration: sel._closing ? sel.fadeOutMs : 200; easing.type: sel._closing ? Easing.InOutQuad : Easing.OutCubic } }
     }
    }
   }
@@ -212,9 +222,9 @@ Scope {
       opacity: sel._uiIn ? 1 : 0
       scale: sel._uiIn ? 1 : 0.94
       transformOrigin: Item.Center
-      Behavior on opacity { NumberAnimation { duration: sel._uiIn ? 220 : 180; easing.type: sel._uiIn ? Easing.OutCubic : Easing.InOutQuad } }
-      Behavior on scale { NumberAnimation { duration: sel._uiIn ? 260 : 180; easing.type: sel._uiIn ? Easing.OutQuart : Easing.InOutQuad } }
-      enabled: !sel._holding
+      Behavior on opacity { NumberAnimation { duration: sel._uiIn ? 220 : sel.fadeOutMs; easing.type: sel._uiIn ? Easing.OutCubic : Easing.InOutQuad } }
+      Behavior on scale { NumberAnimation { duration: sel._uiIn ? 260 : sel.fadeOutMs; easing.type: sel._uiIn ? Easing.OutQuart : Easing.InOutQuad } }
+      enabled: !sel._closing             // no clicks on a picker that is fading away
       onCloseRequested: sel.requestClose()
       Component.onCompleted: forceActiveFocus()
     }
