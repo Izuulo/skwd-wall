@@ -441,9 +441,10 @@ QtObject {
   }
 
   function _folderOf(item) {
-    if (!item) return ""
-    if (item.type === "we") return "Wallpaper Engine"
-    if (item.type !== "static") return ""
+    // Workshop scenes live in Main next to the pictures (the "Engine" type
+    // chip isolates them); upstream filed them under a separate folder, which
+    // hid every scene from the default view.
+    if (!item || item.type !== "static") return ""
     var name = item.name
     var slash = name ? name.indexOf("/") : -1
     return slash > 0 ? name.substring(0, slash) : ""
