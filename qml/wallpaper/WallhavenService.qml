@@ -58,12 +58,34 @@ QtObject {
     }
   }
 
+
+  // A new first-page search while one is in flight (filter/sort/query changed)
+  // used to be dropped, leaving the old or empty grid. Now it supersedes: the
+  // in-flight answer is discarded and the search runs again when it lands.
+  property bool _restart: false
+  function _superseded() {
+    if (!_restart) return false
+    _restart = false
+    loading = false
+    Qt.callLater(function() { whService.search(1) })
+    return true
+  }
+
   function search(page) {
-    if (loading) { console.log("[WH] search() skipped - already loading"); return }
+    if (loading) {
+      if ((page || 1) !== 1) return
+      _restart = true
+      results = []
+      currentPage = 1
+      errorText = ""
+      resultsUpdated()
+      return
+    }
+    _restart = false
     currentPage = page || 1
-    if (currentPage === 1) results = []
     loading = true
     errorText = ""
+    if (currentPage === 1) { results = []; resultsUpdated() }
     console.log("[WH] search() page=" + currentPage + "  url=" + _buildUrl())
     _searchProcess.running = true
   }
@@ -200,6 +222,7 @@ QtObject {
     }
     onExited: function(exitCode, exitStatus) {
       console.log("[WH] curl exited code=" + exitCode + "  bytes=" + whService._searchOutput.length)
+      if (whService._superseded()) return
       whService.loading = false
       if (exitCode !== 0) {
         whService.errorText = "Network error (curl exit " + exitCode + ")"

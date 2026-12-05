@@ -139,6 +139,25 @@ ShellRoot {
     check("wallhaven", wh._buildUrl().indexOf("topRange=") === -1, "non-toplist omits topRange")
   }
 
+  // a filter change while a search is in flight must not be dropped
+  function testSupersede(svc, area) {
+    if (!svc) return
+    var updates = 0
+    var onUpd = function() { updates++ }
+    svc.resultsUpdated.connect(onUpd)
+    svc.results = [{ id: "old" }]
+    svc.loading = true
+    svc.search(2)
+    check(area, !svc._restart && svc.results.length === 1, "loadMore while loading is still ignored")
+    svc.search(1)
+    check(area, svc._restart, "page-1 search while loading is queued")
+    check(area, svc.results.length === 0 && updates === 1, "queued search clears stale results at once")
+    check(area, svc._superseded() === true && !svc.loading && !svc._restart, "in-flight answer is discarded")
+    check(area, svc._superseded() === false, "normal answers are not discarded")
+    svc.loading = true   // keep the re-run that callLater schedules off the network
+    svc.resultsUpdated.disconnect(onUpd)
+  }
+
   function testSteam(sw) {
     if (!sw) return
     sw.requiredType = ""
@@ -576,6 +595,8 @@ ShellRoot {
     testTagPillFlow(comp("wallpaper/TagPillFlow.qml", {}))
     testWallhaven(comp("wallpaper/WallhavenService.qml", { wallpaperDir: "/tmp/wp" }))
     testSteam(comp("wallpaper/SteamWorkshopService.qml", { weDir: "/tmp/we" }))
+    testSupersede(comp("wallpaper/WallhavenService.qml", { wallpaperDir: "/tmp/wp" }), "wallhaven")
+    testSupersede(comp("wallpaper/SteamWorkshopService.qml", { weDir: "/tmp/we" }), "steam")
     testSelector(comp("wallpaper/WallpaperSelectorService.qml", {
       scriptsDir: "/tmp", homeDir: "/tmp", wallpaperDir: "/tmp/wp", videoDir: "/tmp/vid",
       cacheBaseDir: "/tmp/cache", weDir: "/tmp/we", weAssetsDir: "/tmp/wea", showing: false

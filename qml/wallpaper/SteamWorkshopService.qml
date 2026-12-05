@@ -151,12 +151,34 @@ QtObject {
     })
   }
 
+
+  // A new first-page search while one is in flight (filter/sort/query changed)
+  // used to be dropped, leaving the old or empty grid. Now it supersedes: the
+  // in-flight answer is discarded and the search runs again when it lands.
+  property bool _restart: false
+  function _superseded() {
+    if (!_restart) return false
+    _restart = false
+    loading = false
+    Qt.callLater(function() { swService.search(1) })
+    return true
+  }
+
   function search(page) {
-    if (loading) return
+    if (loading) {
+      if ((page || 1) !== 1) return
+      _restart = true
+      results = []
+      currentPage = 1
+      errorText = ""
+      resultsUpdated()
+      return
+    }
+    _restart = false
     currentPage = page || 1
-    if (currentPage === 1) results = []
     loading = true
     errorText = ""
+    if (currentPage === 1) { results = []; resultsUpdated() }
 
     if (Config.steamBackend === "steam") {
       var sortKey = sorting === "trend" ? "trend"
@@ -182,6 +204,7 @@ QtObject {
       if (sortKey === "trend") params.trend_days = trendDays
 
       DaemonClient.call("steam.search", params, function(result, err) {
+        if (swService._superseded()) return
         swService.loading = false
         if (err || !result || !result.items) {
           swService.errorText = (err && err.message) ? ("Workshop browse failed: " + err.message) : "Workshop browse failed"
@@ -286,6 +309,7 @@ QtObject {
       if (running) swService._searchOutput = ""
     }
     onExited: function(exitCode, exitStatus) {
+      if (swService._superseded()) return
       swService.loading = false
       if (exitCode !== 0) {
         swService.errorText = "Network error (curl exit " + exitCode + ")"
