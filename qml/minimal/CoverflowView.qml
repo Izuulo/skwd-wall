@@ -6,7 +6,7 @@ import "MinimalLogic.js" as L
 
 // Coverflow of slanted cards (minimalUi.view "coverflow"): the selected card sits in the
 // middle at full size, neighbours shrink, dim and tuck in behind it toward the sides.
-// Floats over the backdrop with a blurred copy of the selection behind the strip.
+// Floats straight over the desktop, no card or backdrop behind it.
 // Every slot has a fixed width; cards only change scale/opacity as a continuous function
 // of their distance to the centre, so one contentX animation moves the whole strip.
 // Selection follows keys, wheel and clicks (left click on a side card brings it to the
@@ -63,106 +63,6 @@ WallView {
   // size changes (rail sliding, panel opening) keep the selection centred
   onSlotWChanged: if (!scrollAnim.running) positionAt(currentIndex)
   onWidthChanged: if (!scrollAnim.running) positionAt(currentIndex)
-
-  // ── blurred backdrop: the selection, darkened, behind the strip (GPU only) ──
-  // Two images crossfade so the backdrop never flashes empty while the next one loads.
-  property bool _bgA: true
-  readonly property string _bgWant: currentItem && currentItem.thumb ? currentItem.thumb : ""
-  on_BgWantChanged: if (fx) bgTimer.restart()
-  Timer {
-    id: bgTimer
-    interval: 120
-    onTriggered: {
-      const next = cv._bgA ? bgB : bgA
-      next.source = cv._bgWant ? ImageService.fileUrl(cv._bgWant) : ""
-    }
-  }
-
-  Item {
-    id: bgSrc
-    anchors.fill: parent
-    visible: false
-    layer.enabled: cv.fx
-    Image {
-      id: bgA
-      anchors.fill: parent
-      fillMode: Image.PreserveAspectCrop
-      asynchronous: true
-      cache: false
-      sourceSize.width: 384
-      sourceSize.height: 216
-      opacity: cv._bgA ? 1 : 0
-      Behavior on opacity { NumberAnimation { duration: 260 } }
-      onStatusChanged: if (status === Image.Ready && !cv._bgA) cv._bgA = true
-    }
-    Image {
-      id: bgB
-      anchors.fill: parent
-      fillMode: Image.PreserveAspectCrop
-      asynchronous: true
-      cache: false
-      sourceSize.width: 384
-      sourceSize.height: 216
-      opacity: cv._bgA ? 0 : 1
-      Behavior on opacity { NumberAnimation { duration: 260 } }
-      onStatusChanged: if (status === Image.Ready && cv._bgA) cv._bgA = false
-    }
-  }
-  // soft-edged mask: an inset rounded rect, itself blurred, so the backdrop has no hard box
-  Item {
-    id: bgMask
-    anchors.fill: parent
-    visible: false
-    layer.enabled: cv.fx
-    Rectangle {
-      id: bgShape
-      anchors.fill: parent
-      anchors.margins: 56
-      radius: 48
-      color: "white"
-      visible: false
-    }
-    MultiEffect {
-      visible: cv.fx
-      anchors.fill: bgShape
-      source: bgShape
-      blurEnabled: true
-      blur: 1.0
-      blurMax: 64
-    }
-  }
-  MultiEffect {
-    visible: cv.fx && cv.count > 0
-    anchors.fill: parent
-    source: bgSrc
-    blurEnabled: true
-    blur: 1.0
-    blurMax: 48
-    brightness: -0.28
-    saturation: -0.15
-    autoPaddingEnabled: false
-    maskEnabled: true
-    maskSource: bgMask
-    maskThresholdMin: 0.0
-    maskSpreadAtMin: 1.0
-    opacity: 0.9
-  }
-  // software renderer: no blur, just a few stacked translucent rounded rects whose
-  // alphas add up toward the middle, a cheap soft-edged scrim behind the strip
-  Repeater {
-    model: cv.fx ? 0 : 14
-    Rectangle {
-      required property int index
-      readonly property real inset: index * 9
-      visible: cv.count > 0
-      x: 24 + inset * 2.2
-      y: list.y + (list.height - cv.cardH) / 2 - 34 + inset
-      width: cv.width - 2 * x
-      height: cv.cardH + 68 - 2 * inset
-      radius: Math.min(height / 2, 60)
-      color: "#08000000"
-    }
-  }
 
   // ── strip ──
   ListView {
