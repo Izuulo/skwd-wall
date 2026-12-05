@@ -1,0 +1,48 @@
+# Minimal picker: switchable views and an auto-hiding rail
+
+## Views
+
+`minimalUi.view` picks the layout: `grid` (default), `coverflow`, `filmstrip`, `slices`, `hex`.
+It is normalized in `MinimalLogic.js` (unknown values fall back to `grid`) and chosen with
+the "View" chips at the top of the Settings panel. The change applies live.
+
+Each view is one QML file whose root is `WallView` (`qml/minimal/WallView.qml`), which
+documents the interface. `MinimalScene` loads the file named by `L.viewFile(view)` in a
+Loader, hands it `host: scene`, and only uses the interface:
+
+- `currentIndex` (read/write), `currentItem`, `count`
+- `implicitWidth`/`implicitHeight` within `host.viewAvailWidth/Height`
+- `framed`: whether the frosted card is drawn behind it
+- `navHint`: extra text for the key-hint line
+- `positionAt(i)`, `navigate(key)`
+- `activated(item, pickMonitors)`, `contextRequested(item, x, y)`
+
+The selection is kept when switching views. Shared pieces: `ThumbBadges` (type pill,
+favourite heart, applied tick) and WallView's `hoverSelect` (waits for real mouse movement
+after keyboard navigation) and `click` (left applies, ctrl picks monitors, right opens
+the menu).
+
+| View | Layout | Keys |
+|---|---|---|
+| Grid | the existing fading grid | `gridNav` |
+| Coverflow | tilted cards in one row, selected centred and largest, blurred copy behind; no card | `rowNav` |
+| Filmstrip | one row of large flat 16:9 cards, selection centred | `rowNav` |
+| Slices | tall skewed strips, the selected one widens | `rowNav` |
+| Hex | honeycomb with offset rows | `gridNav` (same column index is the honeycomb neighbour) |
+
+`rowNav`: every arrow steps one card, page keys jump five.
+
+## Auto-hiding rail
+
+`minimalUi.rail.autoHide` (default off; "Auto-hide" chip next to the rail side). The rail
+slides past its screen edge and the view uses the freed space. A 6 px hover strip on that
+edge brings it back. It stays while the cursor is on the rail or a panel/sheet is open
+(including panels opened from the keyboard, like `/`), and hides 400 ms after that ends.
+Works for both sides. `rail.side` is now actually honoured (it was always `left`).
+
+## Testing
+
+Unit tests in `tests/qs` (config normalization, `rowNav`, `viewFile`), offscreen
+screenshots with `SKWD_PREVIEW_VIEW=<view> [SKWD_PREVIEW_AUTOHIDE=1] tests/preview/run.sh`,
+lint must not add warnings, then a live check on the GPU path (masks and blur are off
+in the offscreen software renderer).
